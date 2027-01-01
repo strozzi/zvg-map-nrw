@@ -1,0 +1,153 @@
+export type ObjektartKategorie =
+  | 'einfamilienhaus'
+  | 'eigentumswohnung'
+  | 'mehrfamilienhaus'
+  | 'grundstueck'
+  | 'gewerbe'
+  | 'sonstiges';
+
+export type ListingStatus = 'active' | 'cancelled';
+
+export type StatusFilter = 'active' | 'cancelled' | 'all';
+
+export type SortOption =
+  | 'termin_asc'
+  | 'termin_desc'
+  | 'value_asc'
+  | 'value_desc'
+  | 'updated_desc';
+
+export type DocType =
+  | 'bekanntmachung'
+  | 'gutachten'
+  | 'expose'
+  | 'foto'
+  | 'sonstiges';
+
+export interface ListingSummary {
+  id: string;
+  zvg_id: string;
+  land_abk: string;
+  amtsgericht: string;
+  aktenzeichen: string;
+  objektart_raw: string | null;
+  objektart_kategorie: ObjektartKategorie | string;
+  adresse: string | null;
+  plz: string | null;
+  ort: string | null;
+  verkehrswert_eur: number | null;
+  grenze_50_eur: number | null;
+  grenze_70_eur: number | null;
+  termin_iso: string | null;
+  termin_raw: string | null;
+  status: ListingStatus | string;
+  wertgrenzen_weggefallen: boolean;
+  lat: number | null;
+  lon: number | null;
+  geocode_status: string;
+  doc_count: number;
+  has_photos: boolean;
+  source_url: string;
+  updated_at: string;
+}
+
+export interface DocumentItem {
+  id: number;
+  file_id: string;
+  doc_type: DocType | string;
+  original_filename: string;
+  local_filename: string;
+  mime_type: string | null;
+  size_bytes: number | null;
+  url: string;
+}
+
+export interface ListingDetail extends ListingSummary {
+  art_der_versteigerung: string | null;
+  grundbuch: string | null;
+  objekt_lage_raw: string | null;
+  beschreibung: string | null;
+  strasse: string | null;
+  verkehrswert_raw: string | null;
+  ort_der_versteigerung: string | null;
+  hinweis: string | null;
+  portal_updated_at?: string | null;
+  first_seen_at?: string | null;
+  last_seen_at?: string | null;
+  documents: DocumentItem[];
+}
+
+export interface ListingsResponse {
+  total: number;
+  geocoded_count: number;
+  items: ListingSummary[];
+}
+
+export interface FilterOption {
+  name: string;
+  count: number;
+}
+
+export interface CategoryOption {
+  key: ObjektartKategorie | string;
+  label: string;
+  count: number;
+}
+
+export interface ScrapeRunInfo {
+  id?: number;
+  started_at?: string | null;
+  finished_at?: string | null;
+  states?: string;
+  items_found?: number;
+  items_inserted?: number;
+  items_updated?: number;
+  items_cancelled?: number;
+  docs_downloaded?: number;
+  geocoded_ok?: number;
+  status?: string;
+  error_message?: string | null;
+}
+
+export interface FiltersResponse {
+  amtsgerichte: FilterOption[];
+  kategorien: CategoryOption[];
+  status_counts: {
+    active: number;
+    cancelled: number;
+    all: number;
+  };
+  value_range: {
+    min: number | null;
+    max: number | null;
+  };
+  date_range: {
+    min: string | null;
+    max: string | null;
+  };
+  last_scrape_run: ScrapeRunInfo | null;
+}
+
+export interface FilterState {
+  q: string;
+  amtsgerichte: string[];
+  kategorien: string[];
+  dateFrom: string;
+  dateTo: string;
+  minValue: string;
+  maxValue: string;
+  status: StatusFilter;
+  sort: SortOption;
+}
+
+export const INITIAL_FILTER_STATE: FilterState = {
+  q: '',
+  amtsgerichte: [],
+  kategorien: [],
+  dateFrom: '',
+  dateTo: '',
+  minValue: '',
+  maxValue: '',
+  status: 'active',
+  sort: 'termin_asc',
+};

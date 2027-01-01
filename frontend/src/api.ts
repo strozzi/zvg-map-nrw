@@ -1,0 +1,99 @@
+import type {
+  FilterState,
+  FiltersResponse,
+  ListingDetail,
+  ListingsResponse,
+} from './types';
+
+class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body?.detail) detail = body.detail;
+    } catch {
+      // Ignore non-JSON error body
+    }
+    throw new ApiError(detail, response.status);
+  }
+
+  return (await response.json()) as T;
+}
+
+export function fetchFilters(signal?: AbortSignal): Promise<FiltersResponse> {
+  return fetchJson<FiltersResponse>('/api/filters', signal);
+}
+
+export function buildListingsQuery(filters: FilterState): string {
+  const params = new URLSearchParams();
+
+  if (filters.q.trim()) {
+    params.set('q', filters.q.trim());
+  }
+
+  for (const ag of filters.amtsgerichte) {
+    params.append('amtsgericht', ag);
+  }
+
+  for (const kat of filters.kategorien) {
+    params.append('kategorie', kat);
+  }
+
+  if (filters.dateFrom) {
+    params.set('date_from', filters.dateFrom);
+  }
+  if (filters.dateTo) {
+    params.set('date_to', filters.dateTo);
+  }
+
+  const minNum = filters.minValue.replace(/[^\d.,]/g, '').replace(',', '.');
+  if (minNum && !Number.isNaN(Number(minNum))) {
+    params.set('min_value', String(Number(minNum)));
+  }
+
+  const maxNum = filters.maxValue.replace(/[^\d.,]/g, '').replace(',', '.');
+  if (maxNum && !Number.isNaN(Number(maxNum))) {
+    params.set('max_value', String(Number(maxNum)));
+  }
+
+  params.set('status', filters.status);
+  params.set('sort', filters.sort);
+
+  const qs = params.toString();
+  return qs ? `/api/listings?${qs}` : '/api/listings';
+}
+
+export function fetchListings(
+  filters: FilterState,
+  signal?: AbortSignal,
+): Promise<ListingsResponse> {
+  return fetchJson<ListingsResponse>(buildListingsQuery(filters), signal);
+}
+
+export function fetchListingDetail(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ListingDetail> {
+  return fetchJson<ListingDetail>(
+    `/api/listings/${encodeURIComponent(id)}`,
+    signal,
+  );
+}
+
+export { ApiError };

@@ -1,0 +1,324 @@
+import { useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet.markercluster';
+import { ChevronDown, ChevronUp, LocateFixed } from 'lucide-react';
+import type { ListingSummary } from '../types';
+import {
+  CATEGORY_ORDER,
+  formatEur,
+  formatTermin,
+  getCategoryMeta,
+  hasValidCoordinates,
+} from '../utils/format';
+import { createClusterIcon, createListingMarkerIcon } from '../utils/markers';
+
+const NRW_CENTER: L.LatLngExpression = [51.4332, 7.6616];
+const NRW_ZOOM = 8;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+interface MapViewProps {
+  listings: ListingSummary[];
+  selectedId: string | null;
+  onSelect: (id: string, source: 'map') => void;
+  fitBoundsToken: number;
+  selectionSource: 'list' | 'map' | null;
+  isVisible: boolean;
+}
+
+export function MapView({
+  listings,
+  selectedId,
+  onSelect,
+  fitBoundsToken,
+  selectionSource,
+  isVisible,
+}: MapViewProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
+  const markersRef = useRef<Map<string, L.Marker>>(new Map());
+  const listingsByIdRef = useRef<Map<string, ListingSummary>>(new Map());
+  const prevSelectedIdRef = useRef<string | null>(null);
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+
+  const [legendExpanded, setLegendExpanded] = useState(true);
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = L.map(containerRef.current, {
+      center: NRW_CENTER,
+      zoom: NRW_ZOOM,
+      minZoom: 6,
+      maxZoom: 19,
+      zoomControl: false,
+      attributionControl: false,
+    });
+
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    // Custom attribution without Leaflet's default external link
+    L.control
+      .attribution({ position: 'bottomright', prefix: false })
+      .addAttribution('© OpenStreetMap-Mitwirkende')
+      .addTo(map);
+
+    // Strictly local tile proxy — zero external browser requests
+    L.tileLayer('/api/tiles/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      minZoom: 6,
+      tileSize: 256,
+    }).addTo(map);
+
+    const clusterGroup = L.markerClusterGroup({
+      maxClusterRadius: 48,
+      showCoverageOnHover: false,
+      spiderfyOnMaxZoom: true,
+      disableClusteringAtZoom: 17,
+      chunkedLoading: true,
+      iconCreateFunction: (cluster) =>
+        createClusterIcon(cluster.getChildCount()),
+    });
+
+    map.addLayer(clusterGroup);
+
+    mapRef.current = map;
+    clusterRef.current = clusterGroup;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      clusterRef.current = null;
+      markersRef.current.clear();
+    };
+  }, []);
+
+  // Ensure Leaflet recalculates dimensions when mobile tab switches to Map
+  useEffect(() => {
+    if (!isVisible || !mapRef.current) return;
+    const timer = window.setTimeout(() => {
+      mapRef.current?.invalidateSize({ animate: false });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [isVisible]);
+
+  // Rebuild markers when listings array changes
+  useEffect(() => {
+    const cluster = clusterRef.current;
+    const map = mapRef.current;
+    if (!cluster || !map) return;
+
+    cluster.clearLayers();
+    markersRef.current.clear();
+    listingsByIdRef.current.clear();
+
+    const newMarkers: L.Marker[] = [];
+
+    for (const item of listings) {
+      listingsByIdRef.current.set(item.id, item);
+      if (!hasValidCoordinates(item.lat, item.lon)) continue;
+
+      const isSelected = item.id === selectedId;
+      const isCancelled = item.status === 'cancelled';
+
+      const marker = L.marker([item.lat!, item.lon!], {
+        icon: createListingMarkerIcon(item.objektart_kategorie, {
+          selected: isSelected,
+          cancelled: isCancelled,
+        }),
+        zIndexOffset: isSelected ? 1000 : isCancelled ? -100 : 0,
+      });
+
+      const meta = getCategoryMeta(item.objektart_kategorie);
+      const tooltipHtml = `
+        <div style="min-width: 150px;">
+          <div style="font-weight: 700; font-size: 13px; margin-bottom: 2px;">${escapeHtml(formatEur(item.verkehrswert_eur))}</div>
+          <div style="color: #cbd5e1; font-size: 11px;">${escapeHtml(meta.label)}${isCancelled ? ' · Aufgehoben' : ''}</div>
+          <div style="color: #e2e8f0; font-size: 11px; margin-top: 2px;">${escapeHtml(item.ort || item.amtsgericht)}</div>
+          <div style="color: #94a3b8; font-size: 10px; margin-top: 2px;">${escapeHtml(formatTermin(item.termin_iso, item.termin_raw))}</div>
+        </div>
+      `;
+
+      marker.bindTooltip(tooltipHtml, {
+        direction: 'top',
+        offset: [0, -8],
+        className: 'zvg-tooltip',
+      });
+
+      marker.on('click', () => {
+        onSelectRef.current(item.id, 'map');
+      });
+
+      markersRef.current.set(item.id, marker);
+      newMarkers.push(marker);
+    }
+
+    cluster.addLayers(newMarkers);
+    prevSelectedIdRef.current = selectedId;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listings]);
+
+  // Fit bounds only when filters change (fitBoundsToken increments)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || fitBoundsToken === 0) return;
+
+    const coords: L.LatLngTuple[] = [];
+    for (const item of listings) {
+      if (hasValidCoordinates(item.lat, item.lon)) {
+        coords.push([item.lat!, item.lon!]);
+      }
+    }
+
+    if (coords.length === 0) {
+      return;
+    }
+
+    if (coords.length === 1) {
+      map.flyTo(coords[0], 13, { duration: 0.5 });
+    } else {
+      const bounds = L.latLngBounds(coords);
+      map.fitBounds(bounds, { padding: [48, 48], maxZoom: 14 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitBoundsToken]);
+
+  // Update marker highlight and smoothly pan/zoom when selectedId changes
+  useEffect(() => {
+    const prevId = prevSelectedIdRef.current;
+    const map = mapRef.current;
+    const cluster = clusterRef.current;
+
+    if (prevId && prevId !== selectedId) {
+      const prevMarker = markersRef.current.get(prevId);
+      const prevItem = listingsByIdRef.current.get(prevId);
+      if (prevMarker && prevItem) {
+        prevMarker.setIcon(
+          createListingMarkerIcon(prevItem.objektart_kategorie, {
+            selected: false,
+            cancelled: prevItem.status === 'cancelled',
+          }),
+        );
+        prevMarker.setZIndexOffset(prevItem.status === 'cancelled' ? -100 : 0);
+      }
+    }
+
+    if (selectedId) {
+      const currMarker = markersRef.current.get(selectedId);
+      const currItem = listingsByIdRef.current.get(selectedId);
+
+      if (currMarker && currItem) {
+        currMarker.setIcon(
+          createListingMarkerIcon(currItem.objektart_kategorie, {
+            selected: true,
+            cancelled: currItem.status === 'cancelled',
+          }),
+        );
+        currMarker.setZIndexOffset(1000);
+
+        if (map && cluster && selectionSource === 'list') {
+          cluster.zoomToShowLayer(currMarker, () => {
+            const targetLatLng = currMarker.getLatLng();
+            const targetZoom = Math.max(map.getZoom(), 14);
+            map.flyTo(targetLatLng, targetZoom, { duration: 0.5 });
+          });
+        } else if (map && selectionSource === 'map') {
+          const targetLatLng = currMarker.getLatLng();
+          map.panTo(targetLatLng, { animate: true, duration: 0.35 });
+        }
+      }
+    }
+
+    prevSelectedIdRef.current = selectedId;
+  }, [selectedId, selectionSource]);
+
+  function handleResetView() {
+    const map = mapRef.current;
+    if (!map) return;
+    const coords: L.LatLngTuple[] = [];
+    for (const item of listings) {
+      if (hasValidCoordinates(item.lat, item.lon)) {
+        coords.push([item.lat!, item.lon!]);
+      }
+    }
+    if (coords.length > 1) {
+      map.fitBounds(L.latLngBounds(coords), { padding: [48, 48], maxZoom: 14 });
+    } else if (coords.length === 1) {
+      map.flyTo(coords[0], 13, { duration: 0.5 });
+    } else {
+      map.flyTo(NRW_CENTER, NRW_ZOOM, { duration: 0.5 });
+    }
+  }
+
+  return (
+    <div className="relative w-full h-full">
+      <div
+        ref={containerRef}
+        className="w-full h-full"
+        aria-label="Interaktive Karte der Zwangsversteigerungen in NRW"
+      />
+
+      {/* Reset bounds button */}
+      <button
+        type="button"
+        onClick={handleResetView}
+        title="Auf alle Treffer / NRW zoomen"
+        aria-label="Auf alle Treffer zoomen"
+        className="absolute top-[86px] right-[10px] z-[400] w-[34px] h-[34px] rounded-[10px] bg-white border border-slate-200 shadow-[0_4px_12px_rgba(15,23,42,0.08)] flex items-center justify-center text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition"
+      >
+        <LocateFixed className="w-4 h-4" aria-hidden="true" />
+      </button>
+
+      {/* Compact category legend (bottom left) */}
+      <div className="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl shadow-md overflow-hidden max-w-[200px]">
+        <button
+          type="button"
+          onClick={() => setLegendExpanded((prev) => !prev)}
+          className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition"
+          aria-expanded={legendExpanded}
+        >
+          <span>Legende</span>
+          {legendExpanded ? (
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+          ) : (
+            <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+          )}
+        </button>
+
+        {legendExpanded && (
+          <ul className="px-3 pb-2 pt-1 border-t border-slate-100 space-y-1">
+            {CATEGORY_ORDER.map((key) => {
+              const meta = getCategoryMeta(key);
+              return (
+                <li
+                  key={key}
+                  className="flex items-center gap-2 text-[11px] text-slate-700"
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-white shadow-sm"
+                    style={{ backgroundColor: meta.hex }}
+                  />
+                  <span className="truncate">{meta.label}</span>
+                </li>
+              );
+            })}
+            <li className="flex items-center gap-2 text-[11px] text-red-700 pt-1 border-t border-slate-100">
+              <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-red-600 opacity-75 border border-dashed border-white" />
+              <span>Aufgehoben</span>
+            </li>
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
