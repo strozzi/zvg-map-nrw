@@ -192,7 +192,8 @@ def run_scrape(
                     time.sleep(config.request_delay)
 
                 try:
-                    detail_resp = http_client.get(entry.source_url)
+                    detail_headers = {"Referer": f"{config.zvg_base_url.rstrip('/')}{SEARCH_PATH_PAGED}"}
+                    detail_resp = http_client.get(entry.source_url, headers=detail_headers)
                     detail_resp.raise_for_status()
                     parsed = parse_detail_page(
                         detail_resp.content,
@@ -245,7 +246,7 @@ def run_scrape(
                         stats["geocoded_ok"] += 1
 
                 for doc in parsed.documents:
-                    if downloader.download_document(listing_id, doc):
+                    if downloader.download_document(listing_id, doc, referer=entry.source_url):
                         stats["docs_downloaded"] += 1
 
                 if idx % 10 == 0:

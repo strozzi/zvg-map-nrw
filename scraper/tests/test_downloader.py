@@ -103,3 +103,51 @@ def test_downloader_atomic_and_idempotent(tmp_path: Path) -> None:
     finally:
         client.close()
         conn.close()
+
+
+def test_downloader_sends_referer_and_rejects_error_body(tmp_path: Path) -> None:
+    conn = connect_db(tmp_path / "sqlite.db")
+    docs_dir = tmp_path / "docs"
+    _seed_listing(conn, "nw:169365")
+    captured_referers: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_referers.append(request.headers.get("referer"))
+        if "file_id=bad" in str(request.url):
+            return httpx.Response(200, content=b"error", headers={"Content-Type": "text/html"})
+        return httpx.Response(
+            200,
+            content=b"%PDF-1.7 real",
+            headers={"Content-Type": "application/pdf"},
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    try:
+        downloader = DocumentDownloader(conn, docs_dir, client=client)
+        referer_url = "https://www.zvg-portal.de/index.php?button=showZvg&zvg_id=169365&land_abk=nw"
+
+        bad_doc = ParsedDocument(
+            file_id="bad",
+            zvg_id="169365",
+            land_abk="nw",
+            doc_type="bekanntmachung",
+            original_filename="bad.pdf",
+            download_url="https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=bad&zvg_id=169365",
+        )
+        assert downloader.download_document("nw:169365", bad_doc, referer=referer_url) is False
+        assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+
+        good_doc = ParsedDocument(
+            file_id="good",
+            zvg_id="169365",
+            land_abk="nw",
+            doc_type="bekanntmachung",
+            original_filename="good.pdf",
+            download_url="https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=good&zvg_id=169365",
+        )
+        assert downloader.download_document("nw:169365", good_doc, referer=referer_url) is True
+        assert captured_referers == [referer_url, referer_url]
+    finally:
+        client.close()
+        conn.close()
+

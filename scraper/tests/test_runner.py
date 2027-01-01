@@ -64,10 +64,13 @@ def test_run_scrape_cancellation_only_on_full_run(tmp_path: Path) -> None:
         if "button=Suchen" in url:
             return httpx.Response(200, text=search_pages.pop(0))
         if "zvg_id=101" in url and "showZvg" in url:
+            assert request.headers.get("referer"), "Missing Referer on showZvg"
             return httpx.Response(200, text=DETAIL_101)
         if "zvg_id=102" in url and "showZvg" in url:
+            assert request.headers.get("referer"), "Missing Referer on showZvg"
             return httpx.Response(200, text=DETAIL_102)
         if "showAnhang" in url:
+            assert request.headers.get("referer"), "Missing Referer on showAnhang"
             return httpx.Response(
                 200, content=b"%PDF-1.4 mock", headers={"Content-Type": "application/pdf"}
             )

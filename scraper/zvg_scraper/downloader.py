@@ -144,7 +144,13 @@ class DocumentDownloader:
 
         return local_filename, target_path
 
-    def download_document(self, listing_id: str, doc: ParsedDocument) -> bool:
+    def download_document(
+        self,
+        listing_id: str,
+        doc: ParsedDocument,
+        *,
+        referer: str | None = None,
+    ) -> bool:
         """Download a single attachment if missing locally or not yet indexed.
 
         Returns ``True`` when a new file was downloaded and persisted, or
@@ -162,15 +168,21 @@ class DocumentDownloader:
             time.sleep(self.request_delay)
 
         tmp_path = target_path.with_name(f".{local_filename}.tmp")
+        req_headers = {"Referer": referer} if referer else {}
         try:
-            response = self._client.get(doc.download_url, follow_redirects=True)
+            response = self._client.get(
+                doc.download_url,
+                headers=req_headers,
+                follow_redirects=True,
+            )
             response.raise_for_status()
             content = response.content
-            if not content:
+            if not content or content.strip().lower() == b"error":
                 logger.warning(
-                    "Skipping empty attachment for %s file_id=%s",
+                    "Skipping invalid/error attachment for %s file_id=%s (len=%d)",
                     listing_id,
                     doc.file_id,
+                    len(content),
                 )
                 return False
 

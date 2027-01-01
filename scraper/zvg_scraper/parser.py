@@ -133,19 +133,26 @@ class ParsedListing:
         }
 
 
-def decode_html(raw: bytes | str) -> str:
-    """Decode zvg-portal.de HTML avoiding double-decoding issues.
+_MOJIBAKE_MARKERS = ("Ã¤", "Ã¶", "Ã¼", "ÃŸ", "Ã„", "Ã–", "Ãœ", "â‚¬")
 
-    The server sends UTF-8 content even though its HTML meta tag may declare
-    ISO-8859-1. Valid UTF-8 bytes are decoded strictly as UTF-8; otherwise we
-    fall back to Windows-1252 with replacement.
+
+def decode_html(raw: bytes | str) -> str:
+    """Decode zvg-portal.de HTML avoiding mixed-encoding mojibake.
+
+    The server sends UTF-8 content in the body while its static HTML ``<meta>``
+    headers may contain raw ISO-8859-1 bytes (e.g. ``L\\xe4nder``). Strict UTF-8
+    fails on those header bytes; falling back blindly to CP1252 corrupts all
+    UTF-8 umlauts in the body (``Düsseldorf`` -> ``DÃ¼sseldorf``).
     """
     if isinstance(raw, str):
         return raw
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
-        return raw.decode("cp1252", errors="replace")
+        cp1252_text = raw.decode("cp1252", errors="replace")
+        if any(marker in cp1252_text for marker in _MOJIBAKE_MARKERS):
+            return raw.decode("utf-8", errors="replace")
+        return cp1252_text
 
 
 def _clean_whitespace(text: str | None) -> str:
