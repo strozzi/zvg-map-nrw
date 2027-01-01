@@ -1,0 +1,122 @@
+"""Pydantic response schemas matching ARCHITECTURE.md."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+
+class HealthResponse(BaseModel):
+    status: str = "ok"
+    db_ready: bool
+    listing_count: int
+    docs_dir_exists: bool
+
+
+class ListingSummary(BaseModel):
+    id: str
+    zvg_id: str
+    land_abk: str
+    amtsgericht: str
+    aktenzeichen: str
+    objektart_raw: str | None = None
+    objektart_kategorie: str
+    adresse: str | None = None
+    plz: str | None = None
+    ort: str | None = None
+    verkehrswert_eur: float | None = None
+    grenze_50_eur: float | None = None
+    grenze_70_eur: float | None = None
+    termin_iso: str | None = None
+    termin_raw: str | None = None
+    status: str
+    wertgrenzen_weggefallen: bool
+    lat: float | None = None
+    lon: float | None = None
+    geocode_status: str
+    doc_count: int = 0
+    has_photos: bool = False
+    source_url: str
+    updated_at: str
+
+
+class ListingsResponse(BaseModel):
+    total: int
+    geocoded_count: int
+    items: list[ListingSummary]
+
+
+class DocumentOut(BaseModel):
+    id: int
+    file_id: str
+    doc_type: str
+    original_filename: str
+    local_filename: str
+    mime_type: str | None = None
+    size_bytes: int | None = None
+    url: str
+
+
+class ListingDetail(ListingSummary):
+    art_der_versteigerung: str | None = None
+    grundbuch: str | None = None
+    objekt_lage_raw: str | None = None
+    strasse: str | None = None
+    verkehrswert_raw: str | None = None
+    beschreibung: str | None = None
+    ort_der_versteigerung: str | None = None
+    hinweis: str | None = None
+    portal_updated_at: str | None = None
+    first_seen_at: str | None = None
+    last_seen_at: str | None = None
+    documents: list[DocumentOut] = Field(default_factory=list)
+
+
+class AmtsgerichtFilter(BaseModel):
+    name: str
+    count: int
+
+
+class KategorieFilter(BaseModel):
+    key: str
+    label: str
+    count: int
+
+
+class StatusCounts(BaseModel):
+    active: int = 0
+    cancelled: int = 0
+    all: int = 0
+
+
+class ValueRange(BaseModel):
+    min: float | None = None
+    max: float | None = None
+
+
+class DateRange(BaseModel):
+    min: str | None = None
+    max: str | None = None
+
+
+class ScrapeRunOut(BaseModel):
+    id: int
+    started_at: str
+    finished_at: str | None = None
+    states: str
+    items_found: int
+    items_inserted: int
+    items_updated: int
+    items_cancelled: int
+    docs_downloaded: int
+    geocoded_ok: int
+    status: str
+    error_message: str | None = None
+
+
+class FiltersResponse(BaseModel):
+    amtsgerichte: list[AmtsgerichtFilter]
+    kategorien: list[KategorieFilter]
+    status_counts: StatusCounts
+    value_range: ValueRange
+    date_range: DateRange
+    last_scrape_run: ScrapeRunOut | None = None
