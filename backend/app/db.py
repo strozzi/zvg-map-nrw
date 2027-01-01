@@ -1,0 +1,449 @@
+"""Read-only SQLite data access layer for ZVG-Map NRW."""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+from urllib.parse import quote
+
+from .schemas import (
+    AmtsgerichtFilter,
+    DateRange,
+    DocumentOut,
+    FiltersResponse,
+    KategorieFilter,
+    ListingDetail,
+    ListingsResponse,
+    ListingSummary,
+    ScrapeRunOut,
+    StatusCounts,
+    ValueRange,
+)
+
+KATEGORIE_ORDER: tuple[str, ...] = (
+    "einfamilienhaus",
+    "eigentumswohnung",
+    "mehrfamilienhaus",
+    "grundstueck",
+    "gewerbe",
+    "sonstiges",
+)
+
+KATEGORIE_LABELS: dict[str, str] = {
+    "einfamilienhaus": "Einfamilienhaus",
+    "eigentumswohnung": "Eigentumswohnung",
+    "mehrfamilienhaus": "Mehrfamilienhaus",
+    "grundstueck": "Grundstück",
+    "gewerbe": "Gewerbe",
+    "sonstiges": "Sonstiges",
+}
+
+SORT_CLAUSES: dict[str, str] = {
+    "termin_asc": "CASE WHEN l.termin_iso IS NULL OR l.termin_iso = '' THEN 1 ELSE 0 END, l.termin_iso ASC, l.id ASC",
+    "termin_desc": "CASE WHEN l.termin_iso IS NULL OR l.termin_iso = '' THEN 1 ELSE 0 END, l.termin_iso DESC, l.id ASC",
+    "value_asc": "CASE WHEN l.verkehrswert_eur IS NULL THEN 1 ELSE 0 END, l.verkehrswert_eur ASC, l.id ASC",
+    "value_desc": "CASE WHEN l.verkehrswert_eur IS NULL THEN 1 ELSE 0 END, l.verkehrswert_eur DESC, l.id ASC",
+    "updated_desc": "l.updated_at DESC, l.id ASC",
+}
+
+_LISTING_WITH_DOCS_SQL = """
+SELECT
+    l.*,
+    COALESCE(d.doc_count, 0) AS doc_count,
+    COALESCE(d.has_photos, 0) AS has_photos
+FROM listings l
+LEFT JOIN (
+    SELECT
+        listing_id,
+        COUNT(*) AS doc_count,
+        MAX(CASE WHEN doc_type = 'foto' THEN 1 ELSE 0 END) AS has_photos
+    FROM documents
+    GROUP BY listing_id
+) d ON d.listing_id = l.id
+"""
+
+
+def compute_limits(verkehrswert_eur: float | None) -> tuple[float | None, float | None]:
+    """Compute statutory 5/10 (50%) and 7/10 (70%) value limits in EUR."""
+    if verkehrswert_eur is None:
+        return (None, None)
+    return (round(verkehrswert_eur * 0.5, 2), round(verkehrswert_eur * 0.7, 2))
+
+
+def safe_listing_dir(listing_id: str) -> str:
+    """Convert a listing ID (e.g. 'nw:169365') to its safe directory name ('nw_169365')."""
+    return listing_id.replace(":", "_")
+
+
+@contextmanager
+def open_readonly_db(db_path: Path) -> Iterator[sqlite3.Connection | None]:
+    """Open the SQLite database strictly in read-only mode.
+
+    Yields None if the database file does not exist yet (e.g. before the first scrape).
+    """
+    if not db_path.is_file():
+        yield None
+        return
+
+    encoded_path = quote(str(db_path.resolve()), safe="/")
+    uri = f"file:{encoded_path}?mode=ro"
+    conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _row_to_summary(row: sqlite3.Row) -> ListingSummary:
+    verkehrswert = row["verkehrswert_eur"]
+    grenze_50, grenze_70 = compute_limits(verkehrswert)
+    return ListingSummary(
+        id=row["id"],
+        zvg_id=row["zvg_id"],
+        land_abk=row["land_abk"],
+        amtsgericht=row["amtsgericht"],
+        aktenzeichen=row["aktenzeichen"],
+        objektart_raw=row["objektart_raw"],
+        objektart_kategorie=row["objektart_kategorie"],
+        adresse=row["adresse"],
+        plz=row["plz"],
+        ort=row["ort"],
+        verkehrswert_eur=verkehrswert,
+        grenze_50_eur=grenze_50,
+        grenze_70_eur=grenze_70,
+        termin_iso=row["termin_iso"],
+        termin_raw=row["termin_raw"],
+        status=row["status"],
+        wertgrenzen_weggefallen=bool(row["wertgrenzen_weggefallen"]),
+        lat=row["lat"],
+        lon=row["lon"],
+        geocode_status=row["geocode_status"],
+        doc_count=int(row["doc_count"]),
+        has_photos=bool(row["has_photos"]),
+        source_url=row["source_url"],
+        updated_at=row["updated_at"],
+    )
+
+
+def get_health_status(db_path: Path, docs_dir: Path) -> dict[str, object]:
+    """Check database readiness, listing count, and docs directory existence."""
+    docs_dir_exists = docs_dir.is_dir()
+    try:
+        with open_readonly_db(db_path) as conn:
+            if conn is None:
+                return {
+                    "status": "ok",
+                    "db_ready": False,
+                    "listing_count": 0,
+                    "docs_dir_exists": docs_dir_exists,
+                }
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM listings").fetchone()
+            return {
+                "status": "ok",
+                "db_ready": True,
+                "listing_count": int(row["cnt"]) if row else 0,
+                "docs_dir_exists": docs_dir_exists,
+            }
+    except sqlite3.DatabaseError:
+        return {
+            "status": "ok",
+            "db_ready": False,
+            "listing_count": 0,
+            "docs_dir_exists": docs_dir_exists,
+        }
+
+
+def query_listings(
+    db_path: Path,
+    *,
+    amtsgericht: list[str] | None = None,
+    kategorie: list[str] | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    min_value: float | None = None,
+    max_value: float | None = None,
+    status: str = "active",
+    land_abk: str | None = None,
+    q: str | None = None,
+    sort: str = "termin_asc",
+) -> ListingsResponse:
+    """Query listings with optional combinable filters and deterministic sorting."""
+    if sort not in SORT_CLAUSES:
+        raise ValueError(f"Unsupported sort option: {sort}")
+    if status not in ("active", "cancelled", "all"):
+        raise ValueError(f"Unsupported status option: {status}")
+
+    conditions: list[str] = []
+    params: list[object] = []
+
+    if status in ("active", "cancelled"):
+        conditions.append("l.status = ?")
+        params.append(status)
+
+    if land_abk:
+        conditions.append("LOWER(l.land_abk) = LOWER(?)")
+        params.append(land_abk.strip())
+
+    clean_ag = [item.strip() for item in (amtsgericht or []) if item and item.strip()]
+    if clean_ag:
+        placeholders = ", ".join("?" for _ in clean_ag)
+        conditions.append(f"l.amtsgericht IN ({placeholders})")
+        params.extend(clean_ag)
+
+    clean_kat = [item.strip() for item in (kategorie or []) if item and item.strip()]
+    if clean_kat:
+        placeholders = ", ".join("?" for _ in clean_kat)
+        conditions.append(f"l.objektart_kategorie IN ({placeholders})")
+        params.extend(clean_kat)
+
+    if date_from:
+        conditions.append("substr(l.termin_iso, 1, 10) >= ?")
+        params.append(date_from)
+
+    if date_to:
+        conditions.append("substr(l.termin_iso, 1, 10) <= ?")
+        params.append(date_to)
+
+    if min_value is not None:
+        conditions.append("l.verkehrswert_eur >= ?")
+        params.append(min_value)
+
+    if max_value is not None:
+        conditions.append("l.verkehrswert_eur <= ?")
+        params.append(max_value)
+
+    if q and q.strip():
+        pattern = f"%{_escape_like(q.strip().lower())}%"
+        search_fields = (
+            "l.amtsgericht",
+            "l.aktenzeichen",
+            "l.objektart_raw",
+            "l.beschreibung",
+            "l.adresse",
+            "l.ort",
+            "l.plz",
+        )
+        or_clause = " OR ".join(
+            f"LOWER(COALESCE({field}, '')) LIKE ? ESCAPE '\\'"
+            for field in search_fields
+        )
+        conditions.append(f"({or_clause})")
+        params.extend([pattern] * len(search_fields))
+
+    sql = _LISTING_WITH_DOCS_SQL
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+    sql += f" ORDER BY {SORT_CLAUSES[sort]}"
+
+    try:
+        with open_readonly_db(db_path) as conn:
+            if conn is None:
+                return ListingsResponse(total=0, geocoded_count=0, items=[])
+            rows = conn.execute(sql, params).fetchall()
+    except sqlite3.OperationalError:
+        return ListingsResponse(total=0, geocoded_count=0, items=[])
+
+    items = [_row_to_summary(row) for row in rows]
+    geocoded_count = sum(
+        1 for item in items if item.lat is not None and item.lon is not None
+    )
+    return ListingsResponse(
+        total=len(items),
+        geocoded_count=geocoded_count,
+        items=items,
+    )
+
+
+def get_listing_detail(db_path: Path, listing_id: str) -> ListingDetail | None:
+    """Fetch a single listing with full metadata and its locally stored documents."""
+    sql = f"{_LISTING_WITH_DOCS_SQL} WHERE l.id = ?"
+    try:
+        with open_readonly_db(db_path) as conn:
+            if conn is None:
+                return None
+            row = conn.execute(sql, (listing_id,)).fetchone()
+            if row is None:
+                return None
+            doc_rows = conn.execute(
+                """
+                SELECT id, file_id, doc_type, original_filename, local_filename, mime_type, size_bytes
+                FROM documents
+                WHERE listing_id = ?
+                ORDER BY doc_type ASC, id ASC
+                """,
+                (listing_id,),
+            ).fetchall()
+    except sqlite3.OperationalError:
+        return None
+
+    summary = _row_to_summary(row)
+    listing_dir = safe_listing_dir(listing_id)
+    documents = [
+        DocumentOut(
+            id=int(doc["id"]),
+            file_id=doc["file_id"],
+            doc_type=doc["doc_type"],
+            original_filename=doc["original_filename"],
+            local_filename=doc["local_filename"],
+            mime_type=doc["mime_type"],
+            size_bytes=doc["size_bytes"],
+            url=f"/api/docs/{listing_dir}/{quote(doc['local_filename'], safe='')}",
+        )
+        for doc in doc_rows
+    ]
+
+    return ListingDetail(
+        **summary.model_dump(),
+        art_der_versteigerung=row["art_der_versteigerung"],
+        grundbuch=row["grundbuch"],
+        objekt_lage_raw=row["objekt_lage_raw"],
+        strasse=row["strasse"],
+        verkehrswert_raw=row["verkehrswert_raw"],
+        beschreibung=row["beschreibung"],
+        ort_der_versteigerung=row["ort_der_versteigerung"],
+        hinweis=row["hinweis"],
+        portal_updated_at=row["portal_updated_at"],
+        first_seen_at=row["first_seen_at"],
+        last_seen_at=row["last_seen_at"],
+        documents=documents,
+    )
+
+
+def get_filters(db_path: Path) -> FiltersResponse:
+    """Build dynamic filter metadata, counts, value/date ranges, and last scrape run."""
+    empty = FiltersResponse(
+        amtsgerichte=[],
+        kategorien=[],
+        status_counts=StatusCounts(),
+        value_range=ValueRange(),
+        date_range=DateRange(),
+        last_scrape_run=None,
+    )
+
+    try:
+        with open_readonly_db(db_path) as conn:
+            if conn is None:
+                return empty
+
+            ag_rows = conn.execute(
+                """
+                SELECT amtsgericht, COUNT(*) AS cnt
+                FROM listings
+                WHERE status = 'active'
+                GROUP BY amtsgericht
+                ORDER BY amtsgericht ASC
+                """
+            ).fetchall()
+
+            kat_rows = conn.execute(
+                """
+                SELECT objektart_kategorie, COUNT(*) AS cnt
+                FROM listings
+                WHERE status = 'active'
+                GROUP BY objektart_kategorie
+                """
+            ).fetchall()
+
+            status_rows = conn.execute(
+                "SELECT status, COUNT(*) AS cnt FROM listings GROUP BY status"
+            ).fetchall()
+
+            val_row = conn.execute(
+                """
+                SELECT MIN(verkehrswert_eur) AS min_val, MAX(verkehrswert_eur) AS max_val
+                FROM listings
+                WHERE status = 'active' AND verkehrswert_eur IS NOT NULL
+                """
+            ).fetchone()
+
+            date_row = conn.execute(
+                """
+                SELECT MIN(substr(termin_iso, 1, 10)) AS min_date,
+                       MAX(substr(termin_iso, 1, 10)) AS max_date
+                FROM listings
+                WHERE status = 'active' AND termin_iso IS NOT NULL AND termin_iso != ''
+                """
+            ).fetchone()
+
+            try:
+                run_row = conn.execute(
+                    """
+                    SELECT id, started_at, finished_at, states, items_found, items_inserted,
+                           items_updated, items_cancelled, docs_downloaded, geocoded_ok,
+                           status, error_message
+                    FROM scrape_runs
+                    ORDER BY id DESC
+                    LIMIT 1
+                    """
+                ).fetchone()
+            except sqlite3.OperationalError:
+                run_row = None
+    except sqlite3.OperationalError:
+        return empty
+
+    amtsgerichte = [
+        AmtsgerichtFilter(name=row["amtsgericht"], count=int(row["cnt"]))
+        for row in ag_rows
+    ]
+
+    kat_counts = {row["objektart_kategorie"]: int(row["cnt"]) for row in kat_rows}
+    ordered_keys = [k for k in KATEGORIE_ORDER if k in kat_counts]
+    extra_keys = sorted(k for k in kat_counts if k not in KATEGORIE_ORDER)
+    kategorien = [
+        KategorieFilter(
+            key=key,
+            label=KATEGORIE_LABELS.get(key, key.replace("_", " ").title()),
+            count=kat_counts[key],
+        )
+        for key in (*ordered_keys, *extra_keys)
+    ]
+
+    status_map = {row["status"]: int(row["cnt"]) for row in status_rows}
+    active_count = status_map.get("active", 0)
+    cancelled_count = status_map.get("cancelled", 0)
+    total_count = sum(status_map.values())
+
+    last_scrape_run = (
+        ScrapeRunOut(
+            id=int(run_row["id"]),
+            started_at=run_row["started_at"],
+            finished_at=run_row["finished_at"],
+            states=run_row["states"],
+            items_found=int(run_row["items_found"]),
+            items_inserted=int(run_row["items_inserted"]),
+            items_updated=int(run_row["items_updated"]),
+            items_cancelled=int(run_row["items_cancelled"]),
+            docs_downloaded=int(run_row["docs_downloaded"]),
+            geocoded_ok=int(run_row["geocoded_ok"]),
+            status=run_row["status"],
+            error_message=run_row["error_message"],
+        )
+        if run_row is not None
+        else None
+    )
+
+    return FiltersResponse(
+        amtsgerichte=amtsgerichte,
+        kategorien=kategorien,
+        status_counts=StatusCounts(
+            active=active_count,
+            cancelled=cancelled_count,
+            all=total_count,
+        ),
+        value_range=ValueRange(
+            min=val_row["min_val"] if val_row else None,
+            max=val_row["max_val"] if val_row else None,
+        ),
+        date_range=DateRange(
+            min=date_row["min_date"] if date_row else None,
+            max=date_row["max_date"] if date_row else None,
+        ),
+        last_scrape_run=last_scrape_run,
+    )
