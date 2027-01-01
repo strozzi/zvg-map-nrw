@@ -100,3 +100,17 @@ Dokumentiert alle wesentlichen Architekturentscheidungen und im Echtbetrieb entd
 - **Kontext:** Zwangsversteigerungsdaten sind öffentlich, können aber im Kontext von Personenbezug sensibel sein.
 - **Entscheidung:** Es werden ausschließlich amtliche Objekt-, Gerichts-, Bewertungs- und Termindaten gespeichert (keine dedizierten Schuldnerfelder im Schema). Jede HTTP-Antwort setzt `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` und `X-Frame-Options: SAMEORIGIN`. Externe Quellenlinks (`zvg-portal.de`) werden erst bei aktivem Nutzerklick geöffnet (`rel="noopener noreferrer"`).
 - **Referenzen:** `shared/schema.sql`, `backend/app/main.py`, `frontend/index.html`, `frontend/src/components/DetailDrawer.tsx`.
+
+---
+
+## ADR-011: Schonendes Delta-Scraping (Vorab-Diff, Zukunfts-Filter, 50/Lauf-Cap & Backoff)
+- **Status:** Akzeptiert (Issue #19)
+- **Kontext:** Die initiale Version holte bei jedem Lauf alle Detailseiten (`showZvg`) ab und filterte Änderungen erst beim Speichern in SQLite. Auf `zvg-portal.de` (~889 zukünftige NRW-Einträge) würde das täglich unnötige Last verursachen.
+- **Entscheidung:**
+  - **Nur zukünftige Termine:** `is_future_termin()` filtert vergangene Termine (`termin_iso < heute`) **vor** dem Detail-Abruf (`SCRAPER_FUTURE_ONLY=true`).
+  - **Vorab-Diff vor jedem Detail-Request:** `parse_search_results()` liest `portal_updated_at` (`letzte Aktualisierung`), `termin_raw`, `termin_iso` und `is_cancelled` direkt aus der einzelnen Suchergebnis-Seite (`normalize_portal_updated_at()` entfernt u. a. schließende `)`). Unveränderte Einträge (`_is_entry_unchanged()`) lösen **0 Detail-GETs, 0 Dokument-Downloads und 0 Nominatim-Calls** aus; es wird nur lokal `last_seen_at` aktualisiert (`touch_listings_last_seen()`).
+  - **Schon-Cap für Erst-Import & Tagesbetrieb:** `SCRAPER_MAX_NEW_PER_RUN=50` (CLI `--max-new`) begrenzt neue/geänderte Detailabrufe pro Lauf (1× täglich via `SCRAPER_INTERVAL_HOURS=24`). Überzählige neue Objekte werden sauber auf den nächsten Lauf verschoben (`items_deferred`), ohne Duplikate.
+  - **Sanftes Rate-Limiting & Schutzmechanismen:** `SCRAPER_REQUEST_DELAY=1.2` + `SCRAPER_REQUEST_JITTER=0.4` s, streng sequenziell, exponentielles Backoff bei HTTP `429`/`502`/`503`/`504` (respektiert `Retry-After`) sowie Circuit-Breaker (`SCRAPER_MAX_CONSECUTIVE_ERRORS=5`, bei vorzeitigem Abbruch keine Stornierung ungesehener Einträge).
+- **Konsequenzen:** Im Regelbetrieb reduziert sich die Last auf `zvg-portal.de` von ~890 auf **1 Such-POST + wenige neue/geänderte Detailseiten** pro Tag.
+- **Referenzen:** `scraper/zvg_scraper/parser.py`, `scraper/zvg_scraper/db.py`, `scraper/zvg_scraper/config.py`, `scraper/zvg_scraper/runner.py`, `scraper/zvg_scraper/main.py`, `compose.yaml`, `.env.example`.
+

@@ -122,7 +122,7 @@
 python3 -m venv .venv
 .venv/bin/pip install -r scraper/requirements.txt -r backend/requirements.txt
 
-# Alle Unit- & Integrationstests ausführen (Erwartung: 54 passed)
+# Alle Unit- & Integrationstests ausführen (Erwartung: 57 passed)
 .venv/bin/pytest -v scraper/tests backend/tests
 
 # Einzelne Test-Suites
@@ -149,18 +149,20 @@ npm --prefix frontend run dev
 
 ### Manueller Scraper-Lauf (CLI)
 ```bash
-# Im Docker-Container (empfohlen — identisch zur Produktion)
+# Im Docker-Container (empfohlen — identisch zur Produktion; Standard: max. 50 neue/Lauf, nur Zukunft)
 docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --states nw
-docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --states nw --max-items 60
+docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --states nw --max-new 50
+docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --states nw --max-items 60 --max-new 20
 docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --states nw,he --log-level DEBUG
 
 # Lokal ohne Docker (mit eigenem Datenverzeichnis)
-DATA_DIR=./data PYTHONPATH=scraper .venv/bin/python -m zvg_scraper.main --once --states nw --max-items 10
+DATA_DIR=./data PYTHONPATH=scraper .venv/bin/python -m zvg_scraper.main --once --states nw --max-items 10 --max-new 10
 ```
 
 CLI-Optionen von `zvg_scraper.main` (`scraper/zvg_scraper/main.py`):
 - `--once`: Einmaliger Lauf und Beenden (sonst Daemon-Modus).
-- `--max-items INT`: Maximale Objekte pro Bundesland (`0` = alle; `> 0` = Testlauf **ohne** Stornierung ungesehener Objekte).
+- `--max-items INT`: Maximale Objekte pro Bundesland aus der Suchliste (`0` = alle; `> 0` = Testlauf **ohne** Stornierung ungesehener Objekte).
+- `--max-new INT`: Maximale neue/geänderte Detailseiten pro Lauf (Standard: `SCRAPER_MAX_NEW_PER_RUN=50`, `0` = alle).
 - `--states STR`: Kommagetrennte `zvg-portal.de`-Länderkürzel (überschreibt `SCRAPER_STATES`).
 - `--log-level STR`: `DEBUG`, `INFO` (Standard), `WARNING`, `ERROR`.
 
@@ -206,8 +208,12 @@ Jede Laufzeitkonstante ist dokumentiert — keine undokumentierten Magic Values.
 | `SCRAPER_STATES` | `nw` | Kommagetrennte `zvg-portal.de`-Länderkürzel (dedupliziert, lowercase) |
 | `SCRAPER_INTERVAL_HOURS` | `24` (min. `0.01`) | Schlafintervall im Daemon-Modus |
 | `SCRAPER_RUN_ON_STARTUP` | `true` | Sofortiger Scrape bei Start (bei leerer DB wird immer sofort gescraped) |
-| `SCRAPER_MAX_ITEMS` | `0` | Limit pro Bundesland (`0` = vollständig inkl. Cancellation) |
-| `SCRAPER_REQUEST_DELAY` | `0.35` | Pause in Sekunden zwischen `zvg-portal.de`-Requests |
+| `SCRAPER_MAX_ITEMS` | `0` | Limit aus der Suchliste pro Bundesland (`0` = alle inkl. Cancellation) |
+| `SCRAPER_MAX_NEW_PER_RUN` | `50` | Max. neue/geänderte Detailseiten pro Lauf (`0` = unbegrenzt) |
+| `SCRAPER_FUTURE_ONLY` | `true` | Vergangene Termine (`termin_iso < heute`) vor Detail-Request überspringen |
+| `SCRAPER_REQUEST_DELAY` | `1.2` | Basis-Pause in Sekunden zwischen `zvg-portal.de`-Requests |
+| `SCRAPER_REQUEST_JITTER` | `0.4` | Zusätzlicher zufälliger Jitter (`0..jitter` s) pro Request |
+| `SCRAPER_MAX_CONSECUTIVE_ERRORS` | `5` (min. `1`) | Circuit-Breaker: Abbruch nach N aufeinanderfolgenden HTTP-Fehlern |
 | `SCRAPER_REQUEST_TIMEOUT` | `30` (min. `1.0`) | HTTP-Timeout in Sekunden |
 | `ZVG_BASE_URL` | `https://www.zvg-portal.de` | Basis-URL für `zvg-portal.de` |
 | `NOMINATIM_USER_AGENT` | `ZVG-Map-NRW/1.0 (+https://github.com/strozzi/zvg-map-nrw)` | Pflicht-User-Agent für Nominatim |
@@ -229,7 +235,7 @@ Jede Laufzeitkonstante ist dokumentiert — keine undokumentierten Magic Values.
 
 ### Wichtige modulinterne Konstanten (keine Env-Vars)
 - `scraper/zvg_scraper/parser.py`: `SEARCH_PATH_ALL = "/index.php?button=Suchen&all=1"`, `SEARCH_PATH_PAGED = "/index.php?button=Suchen"`, `SEARCH_REFERER_PATH = "/index.php?button=Termine+suchen"`, `_MOJIBAKE_MARKERS = ("Ã¤", "Ã¶", "Ã¼", "ÃŸ", "Ã„", "Ã–", "Ãœ", "â‚¬")`.
-- `scraper/zvg_scraper/runner.py`: `_MAX_PAGINATION_PAGES = 50` (Schutz gegen Endlos-Pagination im Fallback).
+- `scraper/zvg_scraper/runner.py`: `_MAX_PAGINATION_PAGES = 50`, `_RETRYABLE_STATUS_CODES = {429, 502, 503, 504}`, `_BACKOFF_SCHEDULE_SECONDS = (2.0, 5.0, 12.0)`.
 - `backend/app/tile_proxy.py`: `MAX_ZOOM = 19`, `PNG_MAGIC = b"\x89PNG\r\n\x1a\n"`.
 - `compose.yaml`: Scraper-Healthcheck akzeptiert `.scraper_heartbeat` bis `(SCRAPER_INTERVAL_HOURS + 2) * 3600` Sekunden Alter.
 

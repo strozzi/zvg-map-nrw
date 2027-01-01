@@ -104,6 +104,7 @@ zvg-map-nrw/
 
 ### Verifizierter `zvg-portal.de`-Datenfluss & Ressourcen-Footprint
 - **Suche:** `POST /index.php?button=Suchen&all=1` (mit `Referer: .../index.php?button=Termine+suchen`; Fallback auf paginiertes `button=Suchen`, max. 50 Seiten).
+- **Schonendes Delta-Scraping (ADR-011):** Liest `portal_updated_at`, `termin_raw`, `termin_iso` und `is_cancelled` direkt aus der Suchseite. Vergangene Termine (`SCRAPER_FUTURE_ONLY=true`) und unveränderte Objekte (`_is_entry_unchanged()`) lösen **0 Detail-GETs, 0 Dokument-Downloads und 0 Nominatim-Calls** aus. Pro Lauf werden maximal `SCRAPER_MAX_NEW_PER_RUN=50` neue/geänderte Detailseiten sequenziell mit `1,2 s` Delay + `0,4 s` Jitter, exponentiellem Backoff (HTTP `429`/`502`/`503`/`504`) und Circuit-Breaker (`5` Fehler) geladen.
 - **Detailseiten & Anhänge:** `Referer`-Header ist **verpflichtend** (sonst 5-Byte-Antwort `error` mit HTTP 200). `decode_html()` behandelt gemischtes Encoding (ISO-8859-1 im `<meta>`-Header, UTF-8 im Body) fehlerfrei. Siehe Details in [`DECISIONS.md`](DECISIONS.md) (ADR-007).
 - **Container-Ressourcen (gemessen auf Docker Compose):** `zvg-webapp` **58,5 MiB / 256 MiB** (`0,17 %` CPU), `zvg-scraper` **21,6 MiB / 256 MiB** (Idle/schlafend), zusammen **~80 MiB RAM**.
 

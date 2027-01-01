@@ -18,24 +18,27 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 | [#4](https://github.com/strozzi/zvg-map-nrw/issues/4) | `CLOSED` | [#9](https://github.com/strozzi/zvg-map-nrw/pull/9) | Moderne React-18/Tailwind/Leaflet-Split-View-Webapp (100 % lokal gebündelt), Marker-Clustering, objektspezifische SVG-Icons, kombinierbare Echtzeit-Filter, bidirektionale Listen-/Karten-Sync, Detail-Drawer mit 50/70-%-Grenzen & lokalen Dokumenten |
 | [#5](https://github.com/strozzi/zvg-map-nrw/issues/5) | `CLOSED` | [#11](https://github.com/strozzi/zvg-map-nrw/pull/11) | Multi-Stage-Dockerfiles (`zvg-webapp` 239 MB, `zvg-scraper` 203 MB, Non-Root UID `1000`), Dockge-kompatible `compose.yaml` mit HP-t640-Limits (`mem_limit: 256m`, `cpus: 0.50`), Healthchecks & `README.md` |
 | [#6](https://github.com/strozzi/zvg-map-nrw/issues/6) | `CLOSED` | [#12](https://github.com/strozzi/zvg-map-nrw/pull/12) | Realer NRW-Testlauf, Idempotenz-Beweis, `Referer`- & Mixed-Encoding-Fixes (`parser.py`, `runner.py`, `downloader.py`), Regressionstests, `scripts/dsgvo_audit.py` & `docs/DSGVO_AUDIT.md` |
+| [#13](https://github.com/strozzi/zvg-map-nrw/issues/13) | `CLOSED` | [#18](https://github.com/strozzi/zvg-map-nrw/pull/18) | Agent-to-Agent-Handover-Doku für Hermes Agent (`AGENTS.md`, `DECISIONS.md`, `RUNBOOK.md`, `HANDOVER.md`) |
+| [#19](https://github.com/strozzi/zvg-map-nrw/issues/19) | `CLOSED` | *aktueller PR* | Schonendes Delta-Scraping: Nur zukünftige Termine, Vorab-Diff gegen SQLite (`0` Detail-GETs bei unveränderten Objekten), max. `50` neue/Lauf, Delay `1,2 s` + Jitter `0,4 s`, Backoff & Circuit-Breaker |
 
 ---
 
 ## 2. Exakter Verifizierungsstatus
 
 ### Automatisierte Tests
-- **Gesamt:** **54 / 54 `pytest`-Tests grün** (`scraper/tests`: 42 passed, `backend/tests`: 12 passed; Laufzeit ~4,4 s).
+- **Gesamt:** **57 / 57 `pytest`-Tests grün** (`scraper/tests`: 45 passed, `backend/tests`: 12 passed; Laufzeit ~6,6 s).
 - **Frontend-Build:** `npm --prefix frontend run build` (`tsc --noEmit && vite build`) fehlerfrei.
 
-### Letzter erfolgreicher NRW-Scrape & Idempotenz-Nachweis
-- **Kommando:** `docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --states nw --max-items 60`
-- **Stichproben-Ergebnis (Lauf #1 & #2 nach UTF-8-Fix):**
+### Letzter erfolgreicher NRW-Scrape & Delta-Scraping-Nachweis
+- **Voll-Import-Stichprobe (Lauf #1 & #2 nach UTF-8-Fix):**
   - **60** reale NRW-Objekte aus **41** Amtsgerichten geladen (Wertbereich `5.600 € – 1.190.000 €`)
   - Kategorie-Verteilung: `einfamilienhaus` (21), `eigentumswohnung` (16), `gewerbe` (10), `mehrfamilienhaus` (10), `sonstiges` (2), `grundstueck` (1)
   - **Geokodierquote:** **60 / 60 (`100,0 %`)**, `0` fehlgeschlagen, **0 Mojibake-Reste**, `131` Einträge in `geocode_cache`
   - **Dokumente:** **209 Dateien (`138,94 MB`)** — 71 Gutachten, 68 Bekanntmachungen, 38 Exposés, 32 Objektfotos (`./data` gesamt: `143 MB`)
-- **Idempotenz-Nachweis (Lauf #3):**
-  - `items_found: 60`, `items_inserted: 0`, `items_updated: 60`, `items_cancelled: 0`, `docs_downloaded: 0`, `geocoded_ok: 0`, **0 Nominatim-Anfragen**
+- **Live Delta-Scraping-Nachweis (Lauf #5, `--max-items 60 --max-new 50`):**
+  - Suchseite: `889` NRW-Einträge gefunden (`1` einzelner `POST`)
+  - `items_skipped_unchanged: 60`, `items_inserted: 0`, `items_updated: 0`, `items_deferred: 0`
+  - **Externe Requests:** **`1` Search-POST, `0` Detail-GETs, `0` Doc-GETs, `0` Nominatim-Requests**
 
 ### DSGVO- & Security-Check
 - **`scripts/dsgvo_audit.py` (`/app/static`):** **PASS — 0 externe Browser-Subressourcen** (keine CDNs, Google Fonts, direkten OSM-Tile-URLs oder Tracker).

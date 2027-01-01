@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 from urllib.parse import parse_qs, urljoin, urlparse
 
@@ -52,11 +53,15 @@ IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp")
 
 @dataclass(slots=True)
 class SearchResult:
-    """Reference to a listing discovered in search results."""
+    """Reference and summary metadata for a listing discovered in search results."""
 
     zvg_id: str
     land_abk: str
     source_url: str
+    portal_updated_at: str | None = None
+    termin_raw: str | None = None
+    termin_iso: str | None = None
+    is_cancelled: bool = False
 
 
 @dataclass(slots=True)
@@ -202,12 +207,73 @@ def build_detail_url(
     )
 
 
+_PORTAL_UPDATED_RE = re.compile(
+    r"letzte\s+Aktualisierung\s*:?\s*([^)\n]+?)(?:\)|$)",
+    flags=re.IGNORECASE,
+)
+
+
+def normalize_portal_updated_at(value: str | None) -> str | None:
+    """Normalize portal update timestamp so list-page and detail-page values match exactly."""
+    if not value:
+        return None
+    cleaned = _clean_whitespace(value).strip("(): \t\r\n")
+    return cleaned or None
+
+
+def is_future_termin(termin_iso: str | None, today: date | None = None) -> bool:
+    """Return True if ``termin_iso`` is today or in the future (fail-open when missing)."""
+    if not termin_iso:
+        return True
+    date_part = termin_iso.strip()[:10]
+    try:
+        termin_date = date.fromisoformat(date_part)
+    except ValueError:
+        return True
+    reference = today or date.today()
+    return termin_date >= reference
+
+
+def _parse_search_block_metadata(block_rows: list[Tag]) -> tuple[str | None, str | None, str | None, bool]:
+    """Extract (portal_updated_at, termin_raw, termin_iso, is_cancelled) from a listing's table rows."""
+    portal_updated_at: str | None = None
+    termin_raw: str | None = None
+    termin_iso: str | None = None
+    is_cancelled = False
+
+    for row in block_rows:
+        row_text = _clean_whitespace(row.get_text(" "))
+        if not row_text:
+            continue
+
+        if portal_updated_at is None:
+            upd_match = _PORTAL_UPDATED_RE.search(row_text)
+            if upd_match:
+                portal_updated_at = normalize_portal_updated_at(upd_match.group(1))
+
+        if detect_cancelled(row_text, None):
+            is_cancelled = True
+
+        cells = row.find_all(["td", "th"], recursive=False)
+        if len(cells) >= 2:
+            label = _clean_whitespace(cells[0].get_text(" ")).lower().rstrip(":").strip()
+            if label == "termin" and termin_raw is None:
+                val_text = _clean_whitespace(cells[1].get_text(" "))
+                if val_text:
+                    termin_raw = val_text
+                    termin_iso = parse_german_datetime(val_text)
+                    if detect_cancelled(val_text, None):
+                        is_cancelled = True
+
+    return portal_updated_at, termin_raw, termin_iso, is_cancelled
+
+
 def parse_search_results(
     html: str | bytes,
     default_land_abk: str = "nw",
     base_url: str = DEFAULT_BASE_URL,
 ) -> list[SearchResult]:
-    """Extract deduplicated listing links from a zvg-portal.de search page."""
+    """Extract deduplicated listing links and list-page metadata from zvg-portal.de."""
     soup = BeautifulSoup(decode_html(html), "lxml")
     results: list[SearchResult] = []
     seen: set[tuple[str, str]] = set()
@@ -227,11 +293,34 @@ def parse_search_results(
         if key in seen:
             continue
         seen.add(key)
+
+        portal_updated_at: str | None = None
+        termin_raw: str | None = None
+        termin_iso: str | None = None
+        is_cancelled = False
+
+        start_row = anchor.find_parent("tr")
+        if start_row is not None:
+            block_rows: list[Tag] = [start_row]
+            for sibling in start_row.find_next_siblings("tr"):
+                if sibling.find("hr") is not None:
+                    break
+                if sibling.find("a", href=re.compile(r"showZvg")) is not None:
+                    break
+                block_rows.append(sibling)
+            portal_updated_at, termin_raw, termin_iso, is_cancelled = (
+                _parse_search_block_metadata(block_rows)
+            )
+
         results.append(
             SearchResult(
                 zvg_id=zvg_id,
                 land_abk=land_abk,
                 source_url=build_detail_url(zvg_id, land_abk, base_url=base_url),
+                portal_updated_at=portal_updated_at,
+                termin_raw=termin_raw,
+                termin_iso=termin_iso,
+                is_cancelled=is_cancelled,
             )
         )
 
@@ -578,13 +667,9 @@ def parse_detail_page(
         row_text = _clean_whitespace(row.get_text(" "))
         # Extract "letzte Aktualisierung: ..." anywhere in the row (commonly header row)
         if portal_updated_at is None:
-            upd_match = re.search(
-                r"letzte\s+Aktualisierung\s*:?\s*(.+?)$",
-                row_text,
-                flags=re.IGNORECASE,
-            )
+            upd_match = _PORTAL_UPDATED_RE.search(row_text)
             if upd_match:
-                portal_updated_at = _none_if_empty(upd_match.group(1))
+                portal_updated_at = normalize_portal_updated_at(upd_match.group(1))
 
         if len(cells) >= 2:
             left_text = _clean_whitespace(cells[0].get_text(" "))

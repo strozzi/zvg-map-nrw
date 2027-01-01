@@ -25,9 +25,13 @@ Betriebshandbuch für den **HP t640 Thin Client** mit **Dockge** sowie Anleitung
    - `WEBAPP_PORT=8080`
    - `DATA_DIR=./data` (oder absoluter Pfad z. B. `/srv/zvg-data`)
    - `SCRAPER_STATES=nw`
-   - `SCRAPER_INTERVAL_HOURS=24`
-   - `SCRAPER_RUN_ON_STARTUP=true` (bei erstem Start sofort laden)
-   - `SCRAPER_MAX_ITEMS=0` (alle Termine laden; zum schnellen Test z. B. `60`)
+   - `SCRAPER_INTERVAL_HOURS=24` *(1× täglich)*
+   - `SCRAPER_RUN_ON_STARTUP=true` *(bei erstem Start sofort die ersten 50 laden)*
+   - `SCRAPER_MAX_ITEMS=0` *(gesamte Suchliste per Vorab-Diff prüfen)*
+   - `SCRAPER_MAX_NEW_PER_RUN=50` *(max. 50 neue/geänderte Detailseiten pro Tag — baut die ~889 NRW-Termine sanft über ~18 Tage auf; `0` = unbegrenzt)*
+   - `SCRAPER_FUTURE_ONLY=true` *(nur zukünftige Termine ab heute)*
+   - `SCRAPER_REQUEST_DELAY=1.2` + `SCRAPER_REQUEST_JITTER=0.4` *(sanftes Rate-Limit)*
+   - `SCRAPER_MAX_CONSECUTIVE_ERRORS=5` *(Circuit-Breaker bei Portal-Problemen)*
    - `NOMINATIM_USER_AGENT` und `OSM_TILE_USER_AGENT` mit eigener Kontaktadresse/Projekt-URL versehen.
 3. **Datenverzeichnis für Non-Root-Container (UID 1000) vorbereiten:**
    ```bash

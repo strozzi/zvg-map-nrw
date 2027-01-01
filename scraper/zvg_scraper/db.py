@@ -272,6 +272,48 @@ def cancel_unseen_listings(
     return len(to_cancel)
 
 
+def get_existing_listing_fingerprints(
+    conn: sqlite3.Connection, land_abk: str
+) -> dict[str, dict[str, Any]]:
+    """Return lightweight change-detection metadata for all listings in a state."""
+    normalized_state = land_abk.strip().lower()
+    rows = conn.execute(
+        """
+        SELECT id, portal_updated_at, status, termin_iso
+        FROM listings
+        WHERE land_abk = ?
+        """,
+        (normalized_state,),
+    ).fetchall()
+    return {
+        str(row["id"]): {
+            "portal_updated_at": row["portal_updated_at"],
+            "status": row["status"],
+            "termin_iso": row["termin_iso"],
+        }
+        for row in rows
+    }
+
+
+def touch_listings_last_seen(
+    conn: sqlite3.Connection,
+    listing_ids: Iterable[str],
+    *,
+    now: str | None = None,
+) -> int:
+    """Batch-update ``last_seen_at`` for unchanged listings skipped during delta scrape."""
+    timestamp = now or utc_now_iso()
+    params = [(timestamp, lid) for lid in listing_ids]
+    if not params:
+        return 0
+    conn.executemany(
+        "UPDATE listings SET last_seen_at = ? WHERE id = ?",
+        params,
+    )
+    conn.commit()
+    return len(params)
+
+
 def has_document(conn: sqlite3.Connection, listing_id: str, file_id: str) -> bool:
     """Return True if a document record exists for ``(listing_id, file_id)``."""
     row = conn.execute(
