@@ -75,11 +75,11 @@ Ausgeführt auf `/app/static` im laufenden `zvg-webapp`-Container:
 
 ### C. Datensparsamkeit
 - Es werden keine personenbezogenen Schuldnerdaten extrahiert, gespeichert oder angezeigt.
-- Alle Dokumente und Kartenkacheln liegen lokal auf dem HP t640 (`/data`).
+- Alle Dokumente und Kartenkacheln liegen lokal auf dem Embedded Device (`/data`).
 
 ---
 
-## 5. Ressourcenverbrauch im Betrieb (HP t640)
+## 5. Ressourcenverbrauch im Betrieb (Embedded Device)
 
 | Container | Status | RAM-Verbrauch / Limit | CPU (Idle) |
 | :--- | :--- | :--- | :--- |

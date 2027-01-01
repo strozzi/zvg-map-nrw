@@ -16,12 +16,13 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 | [#2](https://github.com/strozzi/zvg-map-nrw/issues/2) | `CLOSED` | [#10](https://github.com/strozzi/zvg-map-nrw/pull/10) | NRW-Scraper (`httpx` + `BeautifulSoup`/`lxml`, kein Headless-Browser), Objektart-Klassifizierer, SQLite-Persistenz (Idempotenz/Cancellation), Nominatim-Geocoder (Rate-Limit & Cache), Dokumenten-Downloader, CLI & Intervall-Daemon |
 | [#3](https://github.com/strozzi/zvg-map-nrw/issues/3) | `CLOSED` | [#8](https://github.com/strozzi/zvg-map-nrw/pull/8) | FastAPI REST-API, Read-Only SQLite (`mode=ro`), Path-Traversal-/Symlink-sicherer Dokumenten-Server, DSGVO-OSM-Tile-Proxy (Disk-Cache, TTL, `STALE`-Fallback, kein Header-Leak), Static-Serving + Privacy-Header |
 | [#4](https://github.com/strozzi/zvg-map-nrw/issues/4) | `CLOSED` | [#9](https://github.com/strozzi/zvg-map-nrw/pull/9) | Moderne React-18/Tailwind/Leaflet-Split-View-Webapp (100 % lokal gebündelt), Marker-Clustering, objektspezifische SVG-Icons, kombinierbare Echtzeit-Filter, bidirektionale Listen-/Karten-Sync, Detail-Drawer mit 50/70-%-Grenzen & lokalen Dokumenten |
-| [#5](https://github.com/strozzi/zvg-map-nrw/issues/5) | `CLOSED` | [#11](https://github.com/strozzi/zvg-map-nrw/pull/11) | Multi-Stage-Dockerfiles (`zvg-webapp` 239 MB, `zvg-scraper` 203 MB, Non-Root UID `1000`), Dockge-kompatible `compose.yaml` mit HP-t640-Limits (`mem_limit: 256m`, `cpus: 0.50`), Healthchecks & `README.md` |
+| [#5](https://github.com/strozzi/zvg-map-nrw/issues/5) | `CLOSED` | [#11](https://github.com/strozzi/zvg-map-nrw/pull/11) | Multi-Stage-Dockerfiles (`zvg-webapp` 239 MB, `zvg-scraper` 203 MB, Non-Root UID `1000`), Dockge-kompatible `compose.yaml` mit Embedded-Device-Limits (`mem_limit: 256m`, `cpus: 0.50`), Healthchecks & `README.md` |
 | [#6](https://github.com/strozzi/zvg-map-nrw/issues/6) | `CLOSED` | [#12](https://github.com/strozzi/zvg-map-nrw/pull/12) | Realer NRW-Testlauf, Idempotenz-Beweis, `Referer`- & Mixed-Encoding-Fixes (`parser.py`, `runner.py`, `downloader.py`), Regressionstests, `scripts/dsgvo_audit.py` & `docs/DSGVO_AUDIT.md` |
 | [#13](https://github.com/strozzi/zvg-map-nrw/issues/13) | `CLOSED` | [#18](https://github.com/strozzi/zvg-map-nrw/pull/18) | Agent-to-Agent-Handover-Doku für Hermes Agent (`AGENTS.md`, `DECISIONS.md`, `RUNBOOK.md`, `HANDOVER.md`) |
 | [#19](https://github.com/strozzi/zvg-map-nrw/issues/19) | `CLOSED` | [#20](https://github.com/strozzi/zvg-map-nrw/pull/20) | Schonendes Delta-Scraping: Nur zukünftige Termine, Vorab-Diff gegen SQLite (`0` Detail-GETs bei unveränderten Objekten), max. `50` neue/Lauf, Delay `1,2 s` + Jitter `0,4 s`, Backoff & Circuit-Breaker |
 | [#21](https://github.com/strozzi/zvg-map-nrw/issues/21) | `CLOSED` | [#22](https://github.com/strozzi/zvg-map-nrw/pull/22) | Standard-Host-Port auf `8095` umgestellt (Konfliktvermeidung mit `8080`), Port-Check-Anleitung in `RUNBOOK.md` & permanente Regel „immer vollständig abnahme- und übergabereif halten“ in `AGENTS.md` |
-| [#23](https://github.com/strozzi/zvg-map-nrw/issues/23) | `CLOSED` | *aktueller PR* | Keine lokalen Dokument-Downloads mehr (ADR-012): Nur externe Hyperlinks zu `zvg-portal.de` in SQLite (`external_url`, `size_label`, `docs_indexed`), automatische DB-Migration, `/api/docs` entfernt, passive Links + AZ-Kopierbutton im `DetailDrawer` |
+| [#23](https://github.com/strozzi/zvg-map-nrw/issues/23) | `CLOSED` | [#24](https://github.com/strozzi/zvg-map-nrw/pull/24) | Keine lokalen Dokument-Downloads mehr (ADR-012): Nur externe Hyperlinks zu `zvg-portal.de` in SQLite (`external_url`, `size_label`, `docs_indexed`), automatische DB-Migration, `/api/docs` entfernt, passive Links + AZ-Kopierbutton im `DetailDrawer` |
+| [#25](https://github.com/strozzi/zvg-map-nrw/issues/25) | `CLOSED` | *aktueller PR* | Hardware-spezifische Referenzen entfernt und durch generisches `Embedded Device` / `<host-ip>` ersetzt |
 
 ---
 
@@ -49,7 +50,7 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 - **Lokaler Docs-Endpunkt entfernt (ADR-012):** `/api/docs/...` (inkl. Path-Traversal-Varianten) liefert seit Issue #23 durchgängig `HTTP 404`.
 - **Detailbericht:** [`docs/DSGVO_AUDIT.md`](docs/DSGVO_AUDIT.md).
 
-### Laufzeit-Metriken (HP-t640-tauglich)
+### Laufzeit-Metriken (Embedded-Device-tauglich)
 - `zvg-webapp`: **healthy** · Image `239 MB` · **58,46 MiB / 256 MiB RAM** (`0,17 %` CPU)
 - `zvg-scraper`: **healthy** · Image `203 MB` · **21,63 MiB / 256 MiB RAM** (schlafend)
 - **Gesamt-RAM im Leerlauf:** **~80 MiB**
@@ -69,7 +70,7 @@ Alle offenen Erweiterungsideen sind als trackbare GitHub-Issues mit dem Label `n
 
 ## 4. Bekannte Einschränkungen
 
-1. **Test-Stichprobe vs. Gesamtdatenbank:** Der verifizierte Lauf nutzte `--max-items 60` (statt `0` = alle NRW-Termine). Für den Produktivbetrieb auf dem HP t640 ist in `.env.example` `SCRAPER_MAX_ITEMS=0` voreingestellt.
+1. **Test-Stichprobe vs. Gesamtdatenbank:** Der verifizierte Lauf nutzte `--max-items 60` (statt `0` = alle NRW-Termine). Für den Produktivbetrieb auf einem Embedded Device ist in `.env.example` `SCRAPER_MAX_ITEMS=0` voreingestellt.
 2. **Kein Tile-Cache-Größenlimit (nur TTL):** `/data/tiles/` prüft aktuell die 30-Tage-TTL bei Zugriff, löscht aber keine ungenutzten alten Dateien automatisch (siehe Issue #15).
 3. **Keine Live-Capture von `performance.getEntriesByType('resource')` in der Remote-Browser-Sandbox:** `page.evaluate` / `page.networkRequests()` waren in der isolierten Webview-Sandbox nicht verfügbar; Zero-External-Requests wurde daher kombiniert über vollständige statische Bundle-Analyse (`scripts/dsgvo_audit.py`) plus Live-DOM-/HTML-/Tile-Prüfung verifiziert.
 4. **Kein dedizierter Linter (`ruff`/`eslint`) im Repo:** Qualitätssicherung läuft aktuell über `pytest`, `tsc --noEmit` und `scripts/dsgvo_audit.py` (CI-Integration siehe Issue #15).

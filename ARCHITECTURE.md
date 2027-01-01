@@ -6,7 +6,7 @@
 
 Zentrale Architekturvorgaben:
 - **Strikte Diensttrennung:** Ein ressourcenschonender Hintergrund-Scraper (`zvg-scraper`) schreibt in `/data`, während die FastAPI-Webapp (`zvg-webapp`) die SQLite-Datenbank ausschließlich **lesend** (`mode=ro`) nutzt.
-- **HP t640 Thin-Client-Optimierung:** Kein Headless-Browser (kein Chromium/Playwright), ein einzelner `uvicorn`-Worker, klare `mem_limit`- und `cpus`-Grenzen in `compose.yaml`.
+- **Embedded-Device-Optimierung:** Kein Headless-Browser (kein Chromium/Playwright), ein einzelner `uvicorn`-Worker, klare `mem_limit`- und `cpus`-Grenzen in `compose.yaml`.
 - **DSGVO / Zero External Requests:** Im Browser werden ausschließlich Ressourcen vom eigenen Origin geladen (lokal gebündeltes Frontend, lokale Icons, System-Fonts, Kartenkacheln über `/api/tiles/{z}/{x}/{y}.png`).
 - **Datensparsamkeit:** Es werden ausschließlich amtliche Objekt-, Bewertungs-, Gerichts- und Termindaten verarbeitet.
 

@@ -1,13 +1,13 @@
 # RUNBOOK.md — Betrieb, Wartung & Erweiterung
 
-Betriebshandbuch für den **HP t640 Thin Client** mit **Dockge** sowie Anleitung zur Fehlerbehebung und zur Aktivierung weiterer Bundesländer.
+Betriebshandbuch für ein **Embedded Device** mit **Dockge** sowie Anleitung zur Fehlerbehebung und zur Aktivierung weiterer Bundesländer.
 
 ---
 
-## 1. Erst-Deployment in Dockge (HP t640)
+## 1. Erst-Deployment in Dockge (Embedded Device)
 
 ### Voraussetzungen
-- Docker + Docker Compose v2 auf dem HP t640
+- Docker + Docker Compose v2 auf dem Embedded Device
 - Dockge eingerichtet (Standard-Stacks-Pfad z. B. `/opt/stacks`)
 - Ca. 500 MB–2 GB freier Speicherplatz für Dokumente und Tile-Cache (60 NRW-Objekte ≈ 143 MB)
 
@@ -33,7 +33,7 @@ Betriebshandbuch für den **HP t640 Thin Client** mit **Dockge** sowie Anleitung
    - `SCRAPER_REQUEST_DELAY=1.2` + `SCRAPER_REQUEST_JITTER=0.4` *(sanftes Rate-Limit)*
    - `SCRAPER_MAX_CONSECUTIVE_ERRORS=5` *(Circuit-Breaker bei Portal-Problemen)*
    - `NOMINATIM_USER_AGENT` und `OSM_TILE_USER_AGENT` mit eigener Kontaktadresse/Projekt-URL versehen.
-   - **Freien Port auf dem HP t640 vorher prüfen:**
+   - **Freien Port auf dem Embedded Device vorher prüfen:**
      ```bash
      ss -tulpn | grep LISTEN
      docker ps --format "table {{.Names}}\t{{.Ports}}"
@@ -48,7 +48,7 @@ Betriebshandbuch für den **HP t640 Thin Client** mit **Dockge** sowie Anleitung
 4. **In Dockge starten:**
    - Dockge UI öffnen → Stack `zvg-map-nrw` auswählen (ggf. *Scan Stacks Folder*).
    - **Start** / **Deploy** klicken (baut beide Images lokal und startet `zvg-webapp` + `zvg-scraper`).
-   - Webapp erreichbar unter: `http://<HP-t640-IP>:8095` (bzw. deinem gewählten `WEBAPP_PORT`).
+   - Webapp erreichbar unter: `http://<host-ip>:8095` (bzw. deinem gewählten `WEBAPP_PORT`).
    - *Tipp:* Beim ersten Voll-Lauf für ganz NRW kann das Scraping wegen des Nominatim-Limits (≥ 1,05 s/Adresse) und der PDF-Downloads mehrere Minuten dauern. `zvg-webapp` ist sofort erreichbar und zeigt Daten fortlaufend an (SQLite WAL).
 
 ---
@@ -166,4 +166,4 @@ Die Architektur ist vollständig bundeslandneutral (`listings.id = "<land_abk>:<
    curl -sf "http://127.0.0.1:8095/api/listings?land_abk=he&status=active" | python3 -m json.tool | head -n 40
    ```
 5. **Hinweis zur UI & Karten-Mitte:** Die Backend-API filtert bereits nach `land_abk`. Ein sichtbarer Bundesland-Filter im Frontend sowie dynamische Karten-Bounds sind als Folge-Ticket getrackt (siehe [`HANDOVER.md`](HANDOVER.md) → Issue #14).
-6. **Zeitplanung:** Jedes zusätzliche Bundesland erhöht die Laufzeit des Erstlaufs (Nominatim ≥ 1,05 s/Adresse; durch `SCRAPER_MAX_NEW_PER_RUN=50` sanft gedeckelt). Für den HP t640 empfiehlt sich ein schrittweises Hinzufügen.
+6. **Zeitplanung:** Jedes zusätzliche Bundesland erhöht die Laufzeit des Erstlaufs (Nominatim ≥ 1,05 s/Adresse; durch `SCRAPER_MAX_NEW_PER_RUN=50` sanft gedeckelt). Für ein Embedded Device empfiehlt sich ein schrittweises Hinzufügen.

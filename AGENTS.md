@@ -6,7 +6,7 @@
 
 - **Name:** ZVG-Map NRW (`strozzi/zvg-map-nrw`)
 - **Funktion:** Ressourcenschonende, **DSGVO-konforme** Webapplikation zur Karten- und Listendarstellung öffentlicher Zwangsversteigerungstermine in Nordrhein-Westfalen (modular erweiterbar auf alle 16 Bundesländer über `SCRAPER_STATES`).
-- **Ziel-Hardware:** HP t640 Thin Client (24/7-Betrieb via **Dockge** / Docker Compose).
+- **Ziel-Hardware:** Ressourcenschonendes Embedded Device (24/7-Betrieb via **Dockge** / Docker Compose).
 - **Laufzeitmodell:** Zwei strikt getrennte Container (Non-Root UID/GID `1000`):
   - `zvg-scraper`: Python-3.12-Intervall-Daemon (`httpx` + `BeautifulSoup`/`lxml`, **kein** Headless-Browser), schreibt in `/data/sqlite.db` (WAL) — **keine** lokalen Dokument-Downloads.
   - `zvg-webapp`: FastAPI (`uvicorn --workers 1`), liest `/data/sqlite.db` strikt **Read-Only** (`mode=ro`), liefert das statische Frontend aus und stellt den DSGVO-OSM-Tile-Proxy (`/api/tiles/{z}/{x}/{y}.png`) mit Disk-Cache in `/data/tiles/` bereit.
@@ -17,7 +17,7 @@
 | [`AGENTS.md`](AGENTS.md) | Dieser Einstiegspunkt (Dateikarte, CLI-Befehle, Env-Variablen, harte Regeln) |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Systemarchitektur, Datenfluss, SQLite-Schema & vollständiger REST-API-Vertrag |
 | [`DECISIONS.md`](DECISIONS.md) | ADR-Log (ADR-001 bis ADR-012) inkl. aller `zvg-portal.de`-Eigenheiten |
-| [`RUNBOOK.md`](RUNBOOK.md) | Dockge-Deployment/-Updates auf HP t640, Troubleshooting & Bundesland-Erweiterung |
+| [`RUNBOOK.md`](RUNBOOK.md) | Dockge-Deployment/-Updates auf einem Embedded Device, Troubleshooting & Bundesland-Erweiterung |
 | [`HANDOVER.md`](HANDOVER.md) | Abschluss-Status, Verifizierungsergebnisse & verlinkte `next-phase`-Issues |
 
 ---
@@ -242,7 +242,7 @@ Jede Laufzeitkonstante ist dokumentiert — keine undokumentierten Magic Values.
    - Keine CDNs, keine Google Fonts, keine externen `<script>`/`<link>`/`<img>`-URLs, keine direkten `tile.openstreetmap.org`-Aufrufe aus dem Frontend.
    - `scripts/dsgvo_audit.py` **muss** nach jeder Frontend-Änderung `PASS` liefern.
    - Externe Links (z. B. `zvg-portal.de`) dürfen nur passiv zum manuellen Klick (`target="_blank" rel="noopener noreferrer"`) eingebunden werden.
-2. **HP t640 Ressourcenlimits:**
+2. **Embedded-Device-Ressourcenlimits:**
    - **Kein Headless-Browser** (kein Playwright, Chromium, Puppeteer, Selenium).
    - `zvg-webapp` läuft mit `uvicorn --workers 1`, `mem_limit: 256m`, `cpus: 0.50`.
    - `zvg-scraper` schläft zwischen den Läufen (`mem_limit: 256m`, `cpus: 0.50`).
