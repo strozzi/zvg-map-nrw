@@ -1,0 +1,259 @@
+# AGENTS.md — Einstiegspunkt für Folge-Agenten (Hermes Agent)
+
+> **Zweck:** Maschinenlesbare Kurzanleitung für autonome KI-Agenten, die **ZVG-Map NRW** übernehmen, warten, testen oder erweitern. Lies diese Datei zuerst, bevor du Änderungen vornimmst.
+
+## 1. Projektübersicht
+
+- **Name:** ZVG-Map NRW (`strozzi/zvg-map-nrw`)
+- **Funktion:** Ressourcenschonende, **DSGVO-konforme** Webapplikation zur Karten- und Listendarstellung öffentlicher Zwangsversteigerungstermine in Nordrhein-Westfalen (modular erweiterbar auf alle 16 Bundesländer über `SCRAPER_STATES`).
+- **Ziel-Hardware:** HP t640 Thin Client (24/7-Betrieb via **Dockge** / Docker Compose).
+- **Laufzeitmodell:** Zwei strikt getrennte Container (Non-Root UID/GID `1000`):
+  - `zvg-scraper`: Python-3.12-Intervall-Daemon (`httpx` + `BeautifulSoup`/`lxml`, **kein** Headless-Browser), schreibt in `/data/sqlite.db` (WAL) und `/data/docs/`.
+  - `zvg-webapp`: FastAPI (`uvicorn --workers 1`), liest `/data/sqlite.db` strikt **Read-Only** (`mode=ro`) und `/data/docs/` lesend, liefert das statische Frontend aus und stellt den DSGVO-OSM-Tile-Proxy (`/api/tiles/{z}/{x}/{y}.png`) mit Disk-Cache in `/data/tiles/` bereit.
+
+### Pflichtdokumente im Root
+| Datei | Inhalt |
+| :--- | :--- |
+| [`AGENTS.md`](AGENTS.md) | Dieser Einstiegspunkt (Dateikarte, CLI-Befehle, Env-Variablen, harte Regeln) |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Systemarchitektur, Datenfluss, SQLite-Schema & vollständiger REST-API-Vertrag |
+| [`DECISIONS.md`](DECISIONS.md) | ADR-Log (ADR-001 bis ADR-010) inkl. aller `zvg-portal.de`-Eigenheiten |
+| [`RUNBOOK.md`](RUNBOOK.md) | Dockge-Deployment/-Updates auf HP t640, Troubleshooting & Bundesland-Erweiterung |
+| [`HANDOVER.md`](HANDOVER.md) | Abschluss-Status, Verifizierungsergebnisse & verlinkte `next-phase`-Issues |
+
+---
+
+## 2. Vollständige Verzeichnis- & Dateikarte
+
+```text
+.
+├── AGENTS.md                           # Agent-Einstiegspunkt & Regeln
+├── ARCHITECTURE.md                     # Architektur, Schema & API-Vertrag
+├── DECISIONS.md                        # ADR-Log (Architekturentscheidungen & Quirks)
+├── RUNBOOK.md                          # Betrieb, Dockge-Updates, Troubleshooting, Multi-Land
+├── HANDOVER.md                         # Übergabestatus, Metriken & offene next-phase-Issues
+├── README.md                           # Benutzerübersicht & Dockge-Schnellstart
+├── compose.yaml                        # Dockge-kompatibler Stack (zvg-webapp + zvg-scraper)
+├── .env.example                        # Dokumentierte Env-Variablen-Vorlage
+├── .gitignore                          # Git-Exclusions (Python, Node, data/, .env)
+├── .dockerignore                       # Build-Context-Exclusions
+├── shared/
+│   └── schema.sql                      # Single Source of Truth SQLite-WAL-Schema
+├── scraper/
+│   ├── pyproject.toml                  # Paket-/pytest-Konfiguration (zvg-scraper)
+│   ├── requirements.txt                # Runtime- + Test-Abhängigkeiten (inkl. pytest)
+│   ├── zvg_scraper/
+│   │   ├── __init__.py
+│   │   ├── config.py                   # ScraperConfig.from_env(), Default-Werte & SCHEMA_PATH-Suche
+│   │   ├── classifier.py               # Objektart-Klassifizierer (6 Kategorien)
+│   │   ├── parser.py                   # zvg-portal.de HTML-Parser, decode_html(), GeoServer-Parser
+│   │   ├── db.py                       # SQLite WAL, Upsert ohne Geocode-Verlust, Cancellation, Cache
+│   │   ├── geocoder.py                 # Nominatim-Client (≥1,05 s Rate-Limit, SHA-256-Cache, Fallback)
+│   │   ├── downloader.py               # Idempotenter, atomarer Anhang-Downloader (mit Referer & Error-Guard)
+│   │   ├── runner.py                   # run_scrape()-Orchestrierung & Heartbeat-Writer
+│   │   └── main.py                     # CLI (--once, --max-items, --states, --log-level) & Daemon
+│   └── tests/
+│       ├── test_classifier.py          # Klassifizierer-Tests (25 Fälle)
+│       ├── test_db.py                  # Idempotenz-, Cancellation- & Cache-Tests
+│       ├── test_downloader.py          # Sanitization, Atomizität, Idempotenz, Referer & b"error"-Test
+│       ├── test_geocoder.py            # Rate-Limit-, Cache-Hit- & PLZ/Ort-Fallback-Tests
+│       ├── test_parser.py              # UTF-8/CP1252/Mixed-Encoding, Pagination, GeoServer, Anhänge
+│       └── test_runner.py              # Full-Run vs. Partial-Run Cancellation & Referer-Assertions
+├── backend/
+│   ├── __init__.py
+│   ├── requirements.txt                # FastAPI, uvicorn, httpx, pydantic, pytest
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── config.py                   # Settings / load_settings() mit allen Defaults
+│   │   ├── schemas.py                  # Pydantic-Response-Modelle
+│   │   ├── db.py                       # Read-Only SQLite (mode=ro), Filter, 50/70-%-Grenzen
+│   │   ├── tile_proxy.py               # OSM-Tile-Proxy (Validierung, TTL, atomares Write, STALE-Fallback)
+│   │   ├── main.py                     # FastAPI-App, Privacy-/Security-Header & SPA-Fallback
+│   │   └── routes/
+│   │       ├── __init__.py
+│   │       ├── health.py               # GET /api/health
+│   │       ├── listings.py             # GET /api/listings, /api/listings/{id}, /api/filters
+│   │       ├── docs.py                 # GET /api/docs/{listing_dir}/{filename} (Traversal-Schutz)
+│   │       └── tiles.py                # GET /api/tiles/{z}/{x}/{y}.png (X-Tile-Cache: HIT|MISS|STALE)
+│   └── tests/
+│       ├── __init__.py
+│       ├── test_api.py                 # Read-Only, fehlende DB, Filter, 50/70%, Traversal/Symlink, SPA
+│       └── test_tiles.py               # Koordinaten, MISS->HIT, kein Header-Leak, STALE-Fallback
+├── frontend/
+│   ├── package.json                    # Scripts: dev, build (tsc --noEmit && vite build), preview
+│   ├── package-lock.json               # Fixierter Lockfile-Stand (npm ci)
+│   ├── tsconfig.json                   # TypeScript-Konfiguration
+│   ├── vite.config.ts                  # Vite-Build & Dev-Proxy /api -> http://localhost:8080
+│   ├── tailwind.config.js              # Tailwind CSS 3.4 Konfiguration
+│   ├── postcss.config.js               # PostCSS + Autoprefixer
+│   ├── index.html                      # lang="de", no-referrer, Inline-SVG-Favicon, 0 ext. Links
+│   └── src/
+│       ├── main.tsx                    # React-Root
+│       ├── index.css                   # Tailwind + lokale Leaflet-/MarkerCluster-CSS & Custom-Styles
+│       ├── vite-env.d.ts               # Vite-Typen
+│       ├── types.ts                    # TypeScript-API-Interfaces
+│       ├── api.ts                      # Fetch-Wrapper für /api/filters, /api/listings, /api/listings/{id}
+│       ├── App.tsx                     # State, debounced Filter, Split-View & Drawer-Synchronisation
+│       ├── utils/
+│       │   ├── format.ts               # de-DE EUR/Datum/Dateigröße, Kategorie-Metadaten
+│       │   └── markers.ts              # Kategorien-SVG L.divIcon & Cluster-Icons
+│       └── components/
+│           ├── Header.tsx              # Branding, Treffer-/Kartenzähler, DSGVO-Badge, Mobile-Toggle
+│           ├── FilterBar.tsx           # Suche, Amtsgericht-Multi-Select, Chips, Datum/Wert, Status, Sort
+│           ├── ListingCard.tsx         # Listenkarte mit 50/70-%-Kompaktansicht & Auswahl-Highlight
+│           ├── MapView.tsx             # Leaflet + MarkerCluster + /api/tiles/... + Legende + Sync
+│           ├── DetailDrawer.tsx        # Eckdaten, 50/70-%-Grenzen, lokale Dokumente, passiver zvg-Link
+│           └── CategoryIcon.tsx        # Lucide-Icons pro Objektart
+├── docker/
+│   ├── Dockerfile.webapp               # Multi-Stage (node:22-alpine -> python:3.12-slim), UID 1000
+│   └── Dockerfile.scraper              # python:3.12-slim, UID 1000, inkl. shared/schema.sql
+├── scripts/
+│   └── dsgvo_audit.py                  # Statischer Zero-External-Request-Check auf gebaute Assets
+└── docs/
+    └── DSGVO_AUDIT.md                  # Nachweisdokument aus Issue #6 (54/54 Tests, Scrape, DSGVO)
+```
+
+---
+
+## 3. Exakte CLI-Befehle
+
+### Lokale Tests (Python — Scraper & Backend)
+```bash
+# Einmalig lokale Testumgebung außerhalb des Repos anlegen
+python3 -m venv .venv
+.venv/bin/pip install -r scraper/requirements.txt -r backend/requirements.txt
+
+# Alle Unit- & Integrationstests ausführen (Erwartung: 54 passed)
+.venv/bin/pytest -v scraper/tests backend/tests
+
+# Einzelne Test-Suites
+.venv/bin/pytest -v scraper/tests
+.venv/bin/pytest -v backend/tests
+```
+
+### Frontend (TypeScript-Check, Entwicklung & Produktions-Build)
+```bash
+# Abhängigkeiten reproduzierbar installieren
+npm --prefix frontend ci
+
+# Typecheck + Produktions-Build (erzeugt frontend/dist/)
+npm --prefix frontend run build
+
+# Nur TypeScript-Prüfung (Lint-/Type-Gate)
+npx --prefix frontend tsc --noEmit
+
+# Lokaler Dev-Server (proxyt /api -> http://localhost:8080)
+npm --prefix frontend run dev
+```
+
+*Hinweis zum Linting:* Aktuell sind keine separaten Linter (`ruff`/`eslint`) konfiguriert; Qualitätssicherung erfolgt über `tsc --noEmit`, `pytest` und `scripts/dsgvo_audit.py`.
+
+### Manueller Scraper-Lauf (CLI)
+```bash
+# Im Docker-Container (empfohlen — identisch zur Produktion)
+docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --states nw
+docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --states nw --max-items 60
+docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --states nw,he --log-level DEBUG
+
+# Lokal ohne Docker (mit eigenem Datenverzeichnis)
+DATA_DIR=./data PYTHONPATH=scraper .venv/bin/python -m zvg_scraper.main --once --states nw --max-items 10
+```
+
+CLI-Optionen von `zvg_scraper.main` (`scraper/zvg_scraper/main.py`):
+- `--once`: Einmaliger Lauf und Beenden (sonst Daemon-Modus).
+- `--max-items INT`: Maximale Objekte pro Bundesland (`0` = alle; `> 0` = Testlauf **ohne** Stornierung ungesehener Objekte).
+- `--states STR`: Kommagetrennte `zvg-portal.de`-Länderkürzel (überschreibt `SCRAPER_STATES`).
+- `--log-level STR`: `DEBUG`, `INFO` (Standard), `WARNING`, `ERROR`.
+
+### Docker-Build & Stack-Betrieb
+```bash
+docker compose config -q          # Compose-Syntax prüfen
+docker compose build              # Beide Images bauen (webapp + scraper)
+docker compose build zvg-scraper  # Nur Scraper neu bauen
+docker compose up -d              # Stack starten
+docker compose ps                 # Status & Healthchecks prüfen
+docker stats --no-stream          # RAM-/CPU-Verbrauch prüfen
+docker compose logs -f zvg-webapp # Logs verfolgen
+docker compose down               # Stack stoppen (./data bleibt erhalten)
+```
+
+### DSGVO Zero-External-Request-Audit
+```bash
+# Gegen laufenden Container
+docker exec -i zvg-webapp python - /app/static < scripts/dsgvo_audit.py
+
+# Lokal gegen gebautes Bundle
+python3 scripts/dsgvo_audit.py frontend/dist
+```
+
+---
+
+## 4. Vollständige Umgebungsvariablen-Referenz
+
+Jede Laufzeitkonstante ist dokumentiert — keine undokumentierten Magic Values.
+
+### Stack / Host (`compose.yaml` & `.env.example`)
+| Variable | Default | Verwendung |
+| :--- | :--- | :--- |
+| `WEBAPP_PORT` | `8080` | Host-Port für `zvg-webapp` (`-> 8080` im Container) |
+| `DATA_DIR` | `./data` (Host) / `/data` (Container) | Persistentes Volume (`sqlite.db`, `docs/`, `tiles/`, `.scraper_heartbeat`) |
+
+### `zvg-scraper` (`scraper/zvg_scraper/config.py`)
+| Variable | Default | Beschreibung |
+| :--- | :--- | :--- |
+| `DB_PATH` | `<DATA_DIR>/sqlite.db` | Pfad zur SQLite-Datenbank |
+| `DOCS_DIR` | `<DATA_DIR>/docs` | Zielverzeichnis für heruntergeladene Anhänge |
+| `SCHEMA_PATH` | Auto-Suche (`shared/schema.sql`, `/app/shared/schema.sql`) | Expliziter Pfad zu `schema.sql` |
+| `SCRAPER_STATES` | `nw` | Kommagetrennte `zvg-portal.de`-Länderkürzel (dedupliziert, lowercase) |
+| `SCRAPER_INTERVAL_HOURS` | `24` (min. `0.01`) | Schlafintervall im Daemon-Modus |
+| `SCRAPER_RUN_ON_STARTUP` | `true` | Sofortiger Scrape bei Start (bei leerer DB wird immer sofort gescraped) |
+| `SCRAPER_MAX_ITEMS` | `0` | Limit pro Bundesland (`0` = vollständig inkl. Cancellation) |
+| `SCRAPER_REQUEST_DELAY` | `0.35` | Pause in Sekunden zwischen `zvg-portal.de`-Requests |
+| `SCRAPER_REQUEST_TIMEOUT` | `30` (min. `1.0`) | HTTP-Timeout in Sekunden |
+| `ZVG_BASE_URL` | `https://www.zvg-portal.de` | Basis-URL für `zvg-portal.de` |
+| `NOMINATIM_USER_AGENT` | `ZVG-Map-NRW/1.0 (+https://github.com/strozzi/zvg-map-nrw)` | Pflicht-User-Agent für Nominatim |
+| `ZVG_USER_AGENT` | Wert von `NOMINATIM_USER_AGENT` | User-Agent für `zvg-portal.de`-Anfragen |
+| `NOMINATIM_URL` | `https://nominatim.openstreetmap.org/search` | Nominatim-Such-Endpunkt (z. B. für Self-Hosting) |
+| `NOMINATIM_MIN_INTERVAL` | `1.05` (min. `1.0`) | Minimale Pause in Sekunden zwischen Nominatim-Requests |
+
+### `zvg-webapp` (`backend/app/config.py`)
+| Variable | Default | Beschreibung |
+| :--- | :--- | :--- |
+| `DB_PATH` | `<DATA_DIR>/sqlite.db` | Read-Only SQLite-Pfad (`mode=ro`) |
+| `DOCS_DIR` | `<DATA_DIR>/docs` | Basisverzeichnis für `/api/docs/...` |
+| `TILES_DIR` | `<DATA_DIR>/tiles` | Disk-Cache für OSM-Kartenkacheln |
+| `STATIC_DIR` | `/app/static` | Verzeichnis des gebauten Frontends |
+| `OSM_TILE_URL_TEMPLATE` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Upstream-Tile-Server-URL |
+| `OSM_TILE_USER_AGENT` | `ZVG-Map-NRW/1.0 (+https://github.com/strozzi/zvg-map-nrw)` | Pflicht-User-Agent für OSM-Tile-Requests |
+| `TILE_CACHE_TTL_DAYS` | `30` | Cache-Lebensdauer in Tagen vor Revalidierung |
+| `TILE_REQUEST_TIMEOUT` | `10.0` | Timeout in Sekunden für Upstream-Tile-Requests |
+
+### Wichtige modulinterne Konstanten (keine Env-Vars)
+- `scraper/zvg_scraper/parser.py`: `SEARCH_PATH_ALL = "/index.php?button=Suchen&all=1"`, `SEARCH_PATH_PAGED = "/index.php?button=Suchen"`, `SEARCH_REFERER_PATH = "/index.php?button=Termine+suchen"`, `_MOJIBAKE_MARKERS = ("Ã¤", "Ã¶", "Ã¼", "ÃŸ", "Ã„", "Ã–", "Ãœ", "â‚¬")`.
+- `scraper/zvg_scraper/runner.py`: `_MAX_PAGINATION_PAGES = 50` (Schutz gegen Endlos-Pagination im Fallback).
+- `backend/app/tile_proxy.py`: `MAX_ZOOM = 19`, `PNG_MAGIC = b"\x89PNG\r\n\x1a\n"`.
+- `compose.yaml`: Scraper-Healthcheck akzeptiert `.scraper_heartbeat` bis `(SCRAPER_INTERVAL_HOURS + 2) * 3600` Sekunden Alter.
+
+---
+
+## 5. Verbindliche Regeln & Constraints (NICHT brechen!)
+
+1. **DSGVO / Zero External Requests im Browser:**
+   - Keine CDNs, keine Google Fonts, keine externen `<script>`/`<link>`/`<img>`-URLs, keine direkten `tile.openstreetmap.org`-Aufrufe aus dem Frontend.
+   - `scripts/dsgvo_audit.py` **muss** nach jeder Frontend-Änderung `PASS` liefern.
+   - Externe Links (z. B. `zvg-portal.de`) dürfen nur passiv zum manuellen Klick (`target="_blank" rel="noopener noreferrer"`) eingebunden werden.
+2. **HP t640 Ressourcenlimits:**
+   - **Kein Headless-Browser** (kein Playwright, Chromium, Puppeteer, Selenium).
+   - `zvg-webapp` läuft mit `uvicorn --workers 1`, `mem_limit: 256m`, `cpus: 0.50`.
+   - `zvg-scraper` schläft zwischen den Läufen (`mem_limit: 256m`, `cpus: 0.50`).
+   - Beide Container laufen als Non-Root UID/GID `1000` mit `no-new-privileges:true`.
+3. **Datenintegrität, SQLite & Idempotenz:**
+   - Schema-Änderungen **ausschließlich** in `shared/schema.sql` (Single Source of Truth).
+   - `zvg-webapp` darf SQLite **niemals** schreibend öffnen (strikt `file:...?mode=ro`).
+   - Primärschlüssel bleibt `<land_abk>:<zvg_id>` (z. B. `nw:169365`).
+   - Nicht mehr gelistete Termine werden **nur** bei `max_items == 0` auf `status = 'cancelled'` gesetzt — niemals blind löschen.
+   - `upsert_listing()` darf gültige `lat`/`lon`-Koordinaten nicht überschreiben, solange die normalisierte Adresse unverändert ist.
+4. **Datensparsamkeit:** Keine Erfassung oder Anzeige personenbezogener Schuldnerdaten.
+5. **Dokumentations- & GitHub-Qualitätsregel:**
+   - **Jede** größere Änderung und **jeder PR** muss die betroffenen Dokumentationsdateien (`AGENTS.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `RUNBOOK.md`, `HANDOVER.md`) **im selben Commit** mitaktualisieren.
+   - **Keine undokumentierten Skripte, Umgebungsvariablen oder Magic Values.**
+   - Workflow: GitHub-Issue → Feature-Branch (`feat/issue-<nr>-<slug>` bzw. `fix/...`, `docs/...`) → Conventional Commits → PR mit `Closes #<nr>` → Review & grüne Tests → Squash-Merge nach `main`.
