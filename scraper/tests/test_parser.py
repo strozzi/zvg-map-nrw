@@ -144,6 +144,13 @@ def test_decode_html_utf8_and_cp1252_fallback() -> None:
     cp1252_bytes = "Köln, Düsseldorf, €".encode("cp1252")
     assert decode_html(cp1252_bytes) == "Köln, Düsseldorf, €"
 
+    # Real zvg-portal.de quirk: raw ISO-8859-1 byte in <meta> header + UTF-8 body
+    mixed_bytes = b'<meta content="L\xe4nder"><body>D\xc3\xbcsseldorf, K\xc3\xb6lner Stra\xc3\x9fe</body>'
+    decoded_mixed = decode_html(mixed_bytes)
+    assert "Düsseldorf" in decoded_mixed
+    assert "Kölner Straße" in decoded_mixed
+    assert "DÃ¼sseldorf" not in decoded_mixed
+
 
 def test_parse_search_results_deduplicates_and_pagination() -> None:
     results = parse_search_results(SEARCH_HTML, default_land_abk="nw")
