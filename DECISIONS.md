@@ -6,7 +6,7 @@ Dokumentiert alle wesentlichen Architekturentscheidungen und im Echtbetrieb entd
 
 ## ADR-001: Strikte Trennung in zwei Container (`zvg-scraper` vs. `zvg-webapp`)
 - **Status:** Akzeptiert (Issue #1, #5)
-- **Kontext:** Zielsystem ist ein stromsparender HP t640 Thin Client im 24/7-Betrieb mit Dockge. Das tägliche Scraping darf die Web-UI weder blockieren noch dauerhaft RAM binden.
+- **Kontext:** Zielsystem ist ein stromsparendes Embedded Device im 24/7-Betrieb mit Dockge. Das tägliche Scraping darf die Web-UI weder blockieren noch dauerhaft RAM binden.
 - **Entscheidung:** Zwei getrennte Services in `compose.yaml` (`mem_limit: 256m`, `cpus: 0.50` je Container): `zvg-scraper` (Intervall-Daemon, schläft zwischen Läufen) und `zvg-webapp` (FastAPI mit `--workers 1`).
 - **Konsequenzen:** Im Leerlauf verbraucht der gesamte Stack nur **~80 MiB RAM** (`zvg-webapp` ~58,5 MiB, `zvg-scraper` ~21,6 MiB). Ein Absturz oder langer Scrape-Lauf beeinträchtigt die Weboberfläche nicht.
 - **Referenzen:** `compose.yaml`, `docker/Dockerfile.webapp`, `docker/Dockerfile.scraper`.
@@ -15,7 +15,7 @@ Dokumentiert alle wesentlichen Architekturentscheidungen und im Echtbetrieb entd
 
 ## ADR-002: `httpx` + `BeautifulSoup`/`lxml` statt Headless-Browser
 - **Status:** Akzeptiert (Issue #2)
-- **Kontext:** Playwright/Chromium benötigt 300–600+ MiB RAM und große Container-Images (>1 GB), was für den HP t640 ungeeignet ist.
+- **Kontext:** Playwright/Chromium benötigt 300–600+ MiB RAM und große Container-Images (>1 GB), was für ein Embedded Device ungeeignet ist.
 - **Entscheidung:** Reines HTTP-Scraping mit `httpx` + HTML-Parsing via `beautifulsoup4` und `lxml`.
 - **Konsequenzen:** Image-Größe von `zvg-scraper` liegt bei nur **203 MB**, Laufzeit-RAM bei ~21,6 MiB. `zvg-portal.de` liefert statisches Server-HTML und benötigt kein JavaScript-Rendering.
 - **Referenzen:** `scraper/requirements.txt`, `scraper/zvg_scraper/parser.py`, `scraper/zvg_scraper/runner.py`.
@@ -116,7 +116,7 @@ Dokumentiert alle wesentlichen Architekturentscheidungen und im Echtbetrieb entd
 
 ## ADR-012: Nur externe Dokument-Hyperlinks statt lokalem Download
 - **Status:** Akzeptiert (Issue #23; löst ADR-008 ab)
-- **Kontext:** Das lokale Herunterladen und Hosten von PDFs, Gutachten, Exposés und Objektfotos verbrauchte viel Speicher auf dem HP t640 (bereits 60 Objekte ≈ 139 MB) und verursachte zusätzliche HTTP-Requests auf `zvg-portal.de`.
+- **Kontext:** Das lokale Herunterladen und Hosten von PDFs, Gutachten, Exposés und Objektfotos verbrauchte viel Speicher auf dem Embedded Device (bereits 60 Objekte ≈ 139 MB) und verursachte zusätzliche HTTP-Requests auf `zvg-portal.de`.
 - **Entscheidung:**
   - `scraper/zvg_scraper/downloader.py`, `scraper/tests/test_downloader.py`, `backend/app/routes/docs.py` sowie `DOCS_DIR` / `/data/docs` und `docs_dir_exists` werden entfernt.
   - `documents` speichert ausschließlich `external_url` (`https://www.zvg-portal.de/index.php?button=showAnhang...`), `original_filename`, `doc_type`, `size_label` und `created_at`; `scrape_runs.docs_downloaded` heißt nun `docs_indexed`.

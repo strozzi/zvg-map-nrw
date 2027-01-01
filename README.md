@@ -5,7 +5,7 @@ Ressourcenschonende, **DSGVO-konforme** Webapplikation zur Karten- und Listendar
 ## Highlights
 - **100 % Lokal / 0 externe Browser-Requests:** Alle Assets (Tailwind CSS, Leaflet, MarkerCluster, Icons) werden beim Docker-Build lokal gebündelt; OpenStreetMap-Kartenkacheln laufen ausschließlich über den eigenen serverseitigen Tile-Proxy mit Disk-Cache (`/api/tiles/{z}/{x}/{y}.png`).
 - **Strikte Trennung Scraper vs. Webapp:** `zvg-scraper` läuft ressourcenschonend ohne Headless-Browser (nur `httpx` + `BeautifulSoup`/`lxml`), `zvg-webapp` greift nur lesend (`mode=ro`) auf SQLite und Dokumente zu.
-- **HP t640 / Dockge-ready:** Zwei schlanke Non-Root-Container (UID/GID `1000`) mit je `mem_limit: 256m`, `cpus: 0.50`, Healthchecks, Log-Rotation (`10m × 3`) und persistentem Volume (`/data`).
+- **Embedded-Device- & Dockge-ready:** Zwei schlanke Non-Root-Container (UID/GID `1000`) mit je `mem_limit: 256m`, `cpus: 0.50`, Healthchecks, Log-Rotation (`10m × 3`) und persistentem Volume (`/data`).
 - **Agent-Handover & Dokumentation:**
   - [`AGENTS.md`](AGENTS.md) — Einstiegspunkt für Folge-Agenten (**Hermes Agent**), CLI-Befehle, Env-Variablen & Regeln
   - [`ARCHITECTURE.md`](ARCHITECTURE.md) — Systemarchitektur, SQLite-Schema & REST-API-Vertrag
@@ -14,7 +14,7 @@ Ressourcenschonende, **DSGVO-konforme** Webapplikation zur Karten- und Listendar
   - [`HANDOVER.md`](HANDOVER.md) — Abschluss-Status, Verifizierungsmetriken & `next-phase`-Issues
   - [`docs/DSGVO_AUDIT.md`](docs/DSGVO_AUDIT.md) — DSGVO- & Zero-External-Request-Auditbericht
 
-## Deployment auf dem HP t640 (Dockge / Docker Compose)
+## Deployment auf einem Embedded Device (Dockge / Docker Compose)
 
 ### 1. Repository & Stack anlegen
 
@@ -63,8 +63,8 @@ docker compose up -d --build
 docker compose ps
 ```
 
-- Web-UI: `http://<hp-t640-ip>:8095`
-- Health-Endpoint: `http://<hp-t640-ip>:8095/api/health`
+- Web-UI: `http://<host-ip>:8095`
+- Health-Endpoint: `http://<host-ip>:8095/api/health`
 - Scraper-Logs: `docker compose logs -f zvg-scraper`
 
 ## Betrieb & Wartung
