@@ -22,7 +22,7 @@ Betriebshandbuch für den **HP t640 Thin Client** mit **Dockge** sowie Anleitung
    cp .env.example .env
    ```
    Wichtige Werte in `.env` prüfen/anpassen:
-   - `WEBAPP_PORT=8080`
+   - `WEBAPP_PORT=8095` *(Host-Port — Standard `8095`, um Konflikte mit `8080` zu vermeiden)*
    - `DATA_DIR=./data` (oder absoluter Pfad z. B. `/srv/zvg-data`)
    - `SCRAPER_STATES=nw`
    - `SCRAPER_INTERVAL_HOURS=24` *(1× täglich)*
@@ -33,6 +33,12 @@ Betriebshandbuch für den **HP t640 Thin Client** mit **Dockge** sowie Anleitung
    - `SCRAPER_REQUEST_DELAY=1.2` + `SCRAPER_REQUEST_JITTER=0.4` *(sanftes Rate-Limit)*
    - `SCRAPER_MAX_CONSECUTIVE_ERRORS=5` *(Circuit-Breaker bei Portal-Problemen)*
    - `NOMINATIM_USER_AGENT` und `OSM_TILE_USER_AGENT` mit eigener Kontaktadresse/Projekt-URL versehen.
+   - **Freien Port auf dem HP t640 vorher prüfen:**
+     ```bash
+     ss -tulpn | grep LISTEN
+     docker ps --format "table {{.Names}}\t{{.Ports}}"
+     ```
+     Falls `8095` ebenfalls belegt ist, einfach `WEBAPP_PORT=<freier-port>` in `.env` setzen (Container-intern bleibt Port `8080`).
 3. **Datenverzeichnis für Non-Root-Container (UID 1000) vorbereiten:**
    ```bash
    mkdir -p data/docs data/tiles
@@ -41,7 +47,7 @@ Betriebshandbuch für den **HP t640 Thin Client** mit **Dockge** sowie Anleitung
 4. **In Dockge starten:**
    - Dockge UI öffnen → Stack `zvg-map-nrw` auswählen (ggf. *Scan Stacks Folder*).
    - **Start** / **Deploy** klicken (baut beide Images lokal und startet `zvg-webapp` + `zvg-scraper`).
-   - Webapp erreichbar unter: `http://<HP-t640-IP>:8080`.
+   - Webapp erreichbar unter: `http://<HP-t640-IP>:8095` (bzw. deinem gewählten `WEBAPP_PORT`).
    - *Tipp:* Beim ersten Voll-Lauf für ganz NRW kann das Scraping wegen des Nominatim-Limits (≥ 1,05 s/Adresse) und der PDF-Downloads mehrere Minuten dauern. `zvg-webapp` ist sofort erreichbar und zeigt Daten fortlaufend an (SQLite WAL).
 
 ---
@@ -59,7 +65,7 @@ docker compose up -d --build
 ### Nach dem Update prüfen
 ```bash
 docker compose ps
-curl -sf http://127.0.0.1:8080/api/health && echo ""
+curl -sf http://127.0.0.1:8095/api/health && echo ""
 docker exec -i zvg-webapp python - /app/static < scripts/dsgvo_audit.py
 docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}"
 ```
@@ -108,7 +114,8 @@ rm -rf data/tiles/*
 | **Nominatim liefert `HTTP 429` / Timeouts / viele `failed`** | Rate-Limit verletzt, generischer `User-Agent` oder IP temporär gedrosselt | 1) Eindeutigen `NOMINATIM_USER_AGENT` mit Kontakt/URL in `.env` setzen. 2) `NOMINATIM_MIN_INTERVAL=1.5` erhöhen. 3) Optional eigene Nominatim-Instanz via `NOMINATIM_URL` anbinden. 4) Prüfen, ob `geocode_cache` zu viele `error`-Einträge hat (`error` wird bewusst nicht dauerhaft als `ok`/`not_found` gecacht). |
 | **`zvg-webapp` meldet `db_ready: false`** | Noch kein erfolgreicher Scrape-Lauf erfolgt oder falscher `DATA_DIR`-Mount | `docker compose logs zvg-scraper` prüfen und einmalig `docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --max-items 10` ausführen. |
 | **`PermissionError` auf `/data`** | Host-Verzeichnis gehört `root` statt UID `1000` | `sudo chown -R 1000:1000 data` und Container neu starten. |
-| **Kartenkacheln bleiben grau / `HTTP 502`** | Upstream `tile.openstreetmap.org` blockiert `User-Agent` oder ist offline | `OSM_TILE_USER_AGENT` in `.env` eindeutiger setzen (inkl. Projekt-URL/Kontakt). Bereits gecachte Kacheln werden dank `STALE`-Fallback weiter ausgeliefert. Prüfen mit `curl -i http://127.0.0.1:8080/api/tiles/8/133/85.png` (Header `x-tile-cache`). |
+| **Kartenkacheln bleiben grau / `HTTP 502`** | Upstream `tile.openstreetmap.org` blockiert `User-Agent` oder ist offline | `OSM_TILE_USER_AGENT` in `.env` eindeutiger setzen (inkl. Projekt-URL/Kontakt). Bereits gecachte Kacheln werden dank `STALE`-Fallback weiter ausgeliefert. Prüfen mit `curl -i http://127.0.0.1:8095/api/tiles/8/133/85.png` (Header `x-tile-cache`). |
+| **`Bind for 0.0.0.0:PORT failed: port is already allocated`** | Der konfigurierte `WEBAPP_PORT` ist auf dem Host bereits belegt | Freie Ports mit `ss -tulpn \| grep LISTEN` und `docker ps --format "table {{.Names}}\t{{.Ports}}"` prüfen, danach in `.env` einen freien Port setzen (`WEBAPP_PORT=<freier-port>`) und `docker compose up -d zvg-webapp` ausführen. |
 | **`zvg-scraper` Container ist `unhealthy`** | `.scraper_heartbeat` älter als `(SCRAPER_INTERVAL_HOURS + 2)` Stunden | Logs prüfen (`docker compose logs --tail 100 zvg-scraper`), ggf. Container neu starten (`docker compose restart zvg-scraper`). |
 
 ### Nützliche Diagnose-Abfragen auf `sqlite.db`
@@ -155,7 +162,7 @@ Die Architektur ist vollständig bundeslandneutral (`listings.id = "<land_abk>:<
    ```
 4. Ergebnis über API verifizieren:
    ```bash
-   curl -sf "http://127.0.0.1:8080/api/listings?land_abk=he&status=active" | python3 -m json.tool | head -n 40
+   curl -sf "http://127.0.0.1:8095/api/listings?land_abk=he&status=active" | python3 -m json.tool | head -n 40
    ```
 5. **Hinweis zur UI & Karten-Mitte:** Die Backend-API filtert bereits nach `land_abk`. Ein sichtbarer Bundesland-Filter im Frontend sowie dynamische Karten-Bounds sind als Folge-Ticket getrackt (siehe [`HANDOVER.md`](HANDOVER.md) → Issue #14).
 6. **Speicher-/Zeitplanung:** Jedes zusätzliche Bundesland erhöht die Laufzeit des Erstlaufs (Nominatim ≥ 1,05 s/Adresse) und den Platzbedarf in `/data/docs/`. Für den HP t640 empfiehlt sich ein schrittweises Hinzufügen.

@@ -39,7 +39,7 @@ chown -R 1000:1000 data
 
 | Variable | Standard | Beschreibung |
 | --- | --- | --- |
-| `WEBAPP_PORT` | `8080` | Host-Port der Webapplikation |
+| `WEBAPP_PORT` | `8095` | Host-Port der Webapplikation (bei Konflikt in `.env` anpassen) |
 | `DATA_DIR` | `./data` | Persistentes Host-Verzeichnis für `sqlite.db`, PDFs/Fotos und Tile-Cache |
 | `SCRAPER_STATES` | `nw` | Kommagetrennte `zvg-portal.de`-Bundeslandkürzel (z. B. `nw,he,rp,by`) |
 | `SCRAPER_INTERVAL_HOURS` | `24` | Scrape-Intervall in Stunden |
@@ -61,8 +61,8 @@ docker compose up -d --build
 docker compose ps
 ```
 
-- Web-UI: `http://<hp-t640-ip>:8080`
-- Health-Endpoint: `http://<hp-t640-ip>:8080/api/health`
+- Web-UI: `http://<hp-t640-ip>:8095`
+- Health-Endpoint: `http://<hp-t640-ip>:8095/api/health`
 - Scraper-Logs: `docker compose logs -f zvg-scraper`
 
 ## Betrieb & Wartung
