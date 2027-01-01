@@ -1,18 +1,103 @@
 # ZVG-Map NRW
 
-Ressourcenschonende, **DSGVO-konforme** Webapplikation zur Karten- und Listendarstellung von Zwangsversteigerungen in Nordrhein-Westfalen (erweiterbar auf weitere Bundesländer via `SCRAPER_STATES`).
+Ressourcenschonende, **DSGVO-konforme** Webapplikation zur Karten- und Listendarstellung von Zwangsversteigerungen in Nordrhein-Westfalen (modular erweiterbar auf weitere Bundesländer via `SCRAPER_STATES`).
 
 ## Highlights
-- **100 % Lokal / 0 externe Browser-Requests:** Alle Assets (Tailwind CSS, Leaflet, MarkerCluster, Icons) werden lokal gebündelt; OpenStreetMap-Kartenkacheln laufen ausschließlich über den eigenen serverseitigen Tile-Proxy mit Disk-Cache (`/api/tiles/{z}/{x}/{y}.png`).
+- **100 % Lokal / 0 externe Browser-Requests:** Alle Assets (Tailwind CSS, Leaflet, MarkerCluster, Icons) werden beim Docker-Build lokal gebündelt; OpenStreetMap-Kartenkacheln laufen ausschließlich über den eigenen serverseitigen Tile-Proxy mit Disk-Cache (`/api/tiles/{z}/{x}/{y}.png`).
 - **Strikte Trennung Scraper vs. Webapp:** `zvg-scraper` läuft ressourcenschonend ohne Headless-Browser (nur `httpx` + `BeautifulSoup`/`lxml`), `zvg-webapp` greift nur lesend (`mode=ro`) auf SQLite und Dokumente zu.
-- **HP t640 / Dockge-ready:** Geringer RAM-Verbrauch mit klaren `mem_limit`- und `cpus`-Vorgaben sowie persistentem Volume (`/data`).
+- **HP t640 / Dockge-ready:** Zwei schlanke Non-Root-Container (UID/GID `1000`) mit je `mem_limit: 256m`, `cpus: 0.50`, Healthchecks, Log-Rotation (`10m × 3`) und persistentem Volume (`/data`).
 - **Vollständige Dokumentation:** Siehe [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-## Schnellstart (Dockge / Docker Compose)
+## Deployment auf dem HP t640 (Dockge / Docker Compose)
 
-*(Wird in Issue #5 mit finaler `compose.yaml` und Multi-Stage-Dockerfiles vervollständigt.)*
+### 1. Repository & Stack anlegen
 
 ```bash
+git clone https://github.com/strozzi/zvg-map-nrw.git /opt/stacks/zvg-map-nrw
+cd /opt/stacks/zvg-map-nrw
 cp .env.example .env
+```
+
+In **Dockge** erscheint der Stack automatisch unter `zvg-map-nrw`, sofern `/opt/stacks` dein konfiguriertes Dockge-Stacks-Verzeichnis ist (alternativ per „+ Compose“ die `compose.yaml` und `.env` einfügen).
+
+### 2. Datenverzeichnis & UID-1000-Berechtigungen
+
+Beide Container laufen aus Sicherheitsgründen als Non-Root-User (`1000:1000`). Falls dein Host-Benutzer eine andere UID hat, vor dem ersten Start die Verzeichnisse anlegen und zuweisen:
+
+```bash
+mkdir -p data/docs data/tiles
+chown -R 1000:1000 data
+```
+
+### 3. `.env` konfigurieren
+
+| Variable | Standard | Beschreibung |
+| --- | --- | --- |
+| `WEBAPP_PORT` | `8080` | Host-Port der Webapplikation |
+| `DATA_DIR` | `./data` | Persistentes Host-Verzeichnis für `sqlite.db`, PDFs/Fotos und Tile-Cache |
+| `SCRAPER_STATES` | `nw` | Kommagetrennte `zvg-portal.de`-Bundeslandkürzel (z. B. `nw,he,rp,by`) |
+| `SCRAPER_INTERVAL_HOURS` | `24` | Scrape-Intervall in Stunden |
+| `SCRAPER_RUN_ON_STARTUP` | `true` | Sofortiger Scrape-Lauf beim Container-Start |
+| `SCRAPER_MAX_ITEMS` | `0` | Limit pro Bundesland (`0` = alle Termine laden) |
+| `SCRAPER_REQUEST_DELAY` | `0.35` | Wartezeit zwischen HTTP-Requests an `zvg-portal.de` in Sekunden |
+| `NOMINATIM_USER_AGENT` | `ZVG-Map-NRW/1.0 (...)` | Aussagekräftiger User-Agent für Nominatim (1 req/s Rate-Limit) |
+| `OSM_TILE_USER_AGENT` | `ZVG-Map-NRW/1.0 (...)` | Aussagekräftiger User-Agent für den serverseitigen OSM-Tile-Proxy |
+| `TILE_CACHE_TTL_DAYS` | `30` | Gültigkeitsdauer gecachter Kartenkacheln in Tagen |
+
+### 4. Stack bauen & starten
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+- Web-UI: `http://<hp-t640-ip>:8080`
+- Health-Endpoint: `http://<hp-t640-ip>:8080/api/health`
+- Scraper-Logs: `docker compose logs -f zvg-scraper`
+
+## Betrieb & Wartung
+
+### Manueller Scrape-Lauf
+
+Im laufenden Stack:
+
+```bash
+docker compose exec zvg-scraper python -m zvg_scraper.main --once
+```
+
+Testlauf mit begrenzter Objektzahl (ohne bestehende Einträge als `cancelled` zu markieren):
+
+```bash
+docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --max-items 10
+```
+
+### Weitere Bundesländer aktivieren
+
+Ohne Code- oder Schema-Änderung in der `.env` anpassen und den Scraper neu starten:
+
+```env
+SCRAPER_STATES=nw,he,rp
+```
+
+```bash
+docker compose up -d zvg-scraper
+```
+
+### Backup & Wiederherstellung von `./data`
+
+Für ein konsistentes Backup der SQLite-Datenbank im WAL-Modus (plus PDFs/Fotos; den regenerierbaren `tiles/`-Cache kannst du optional auslassen):
+
+```bash
+docker compose stop zvg-scraper
+tar --exclude='data/tiles' -czf "zvg-backup-$(date +%F).tar.gz" data/
+docker compose start zvg-scraper
+```
+
+Alternativ lässt sich die SQLite-Datenbank im laufenden Betrieb per `sqlite3 data/sqlite.db ".backup '/pfad/backup.db'"` sichern.
+
+### Update
+
+```bash
+git pull
 docker compose up -d --build
 ```
