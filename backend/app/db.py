@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 from urllib.parse import quote
@@ -252,8 +253,86 @@ def query_listings(
     )
 
 
+@dataclass(frozen=True)
+class DocumentProxyTarget:
+    id: int
+    external_url: str
+    original_filename: str
+    doc_type: str
+    referer_url: str
+
+
+def get_document_proxy_target(db_path: Path, doc_id: int) -> DocumentProxyTarget | None:
+    """Look up the upstream zvg-portal.de URL and Referer for a document row (read-only)."""
+    try:
+        with open_readonly_db(db_path) as conn:
+            if conn is None:
+                return None
+            doc_cols = {
+                str(r["name"])
+                for r in conn.execute("PRAGMA table_info(documents)").fetchall()
+            }
+            if "external_url" in doc_cols:
+                row = conn.execute(
+                    """
+                    SELECT
+                        d.id,
+                        d.external_url,
+                        d.original_filename,
+                        d.doc_type,
+                        l.source_url
+                    FROM documents d
+                    JOIN listings l ON l.id = d.listing_id
+                    WHERE d.id = ?
+                    """,
+                    (doc_id,),
+                ).fetchone()
+                if row is None:
+                    return None
+                return DocumentProxyTarget(
+                    id=int(row["id"]),
+                    external_url=str(row["external_url"]),
+                    original_filename=str(row["original_filename"]),
+                    doc_type=str(row["doc_type"]),
+                    referer_url=str(row["source_url"]),
+                )
+
+            row = conn.execute(
+                """
+                SELECT
+                    d.id,
+                    d.file_id,
+                    d.original_filename,
+                    d.doc_type,
+                    l.land_abk,
+                    l.zvg_id,
+                    l.source_url
+                FROM documents d
+                JOIN listings l ON l.id = d.listing_id
+                WHERE d.id = ?
+                """,
+                (doc_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            ext_url = (
+                f"https://www.zvg-portal.de/index.php"
+                f"?button=showAnhang&land_abk={row['land_abk']}"
+                f"&file_id={row['file_id']}&zvg_id={row['zvg_id']}"
+            )
+            return DocumentProxyTarget(
+                id=int(row["id"]),
+                external_url=ext_url,
+                original_filename=str(row["original_filename"]),
+                doc_type=str(row["doc_type"]),
+                referer_url=str(row["source_url"]),
+            )
+    except sqlite3.OperationalError:
+        return None
+
+
 def get_listing_detail(db_path: Path, listing_id: str) -> ListingDetail | None:
-    """Fetch a single listing with full metadata and its external zvg-portal.de document links."""
+    """Fetch a single listing with full metadata and its document stream/external URLs."""
     sql = f"{_LISTING_WITH_DOCS_SQL} WHERE l.id = ?"
     try:
         with open_readonly_db(db_path) as conn:
@@ -283,7 +362,8 @@ def get_listing_detail(db_path: Path, listing_id: str) -> ListingDetail | None:
                         doc_type=doc["doc_type"],
                         original_filename=doc["original_filename"],
                         size_label=doc["size_label"],
-                        url=doc["external_url"],
+                        url=f"/api/documents/{int(doc['id'])}",
+                        external_url=doc["external_url"],
                     )
                     for doc in doc_rows
                 ]
@@ -304,7 +384,8 @@ def get_listing_detail(db_path: Path, listing_id: str) -> ListingDetail | None:
                         doc_type=doc["doc_type"],
                         original_filename=doc["original_filename"],
                         size_label=None,
-                        url=(
+                        url=f"/api/documents/{int(doc['id'])}",
+                        external_url=(
                             f"https://www.zvg-portal.de/index.php"
                             f"?button=showAnhang&land_abk={row['land_abk']}"
                             f"&file_id={doc['file_id']}&zvg_id={row['zvg_id']}"

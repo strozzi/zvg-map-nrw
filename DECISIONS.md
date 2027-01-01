@@ -114,15 +114,16 @@ Dokumentiert alle wesentlichen Architekturentscheidungen und im Echtbetrieb entd
 
 ---
 
-## ADR-012: Nur externe Dokument-Hyperlinks statt lokalem Download
-- **Status:** Akzeptiert (Issue #23; löst ADR-008 ab)
-- **Kontext:** Das lokale Herunterladen und Hosten von PDFs, Gutachten, Exposés und Objektfotos verbrauchte viel Speicher auf dem Embedded Device (bereits 60 Objekte ≈ 139 MB) und verursachte zusätzliche HTTP-Requests auf `zvg-portal.de`.
+## ADR-012: Keine lokale Dokument-Speicherung + zustandsloser On-Demand-Stream-Proxy
+- **Status:** Akzeptiert (Issue #23, ergänzt in Issue #27; löst ADR-008 ab)
+- **Kontext:** Das lokale Herunterladen und Hosten von PDFs, Gutachten, Exposés und Objektfotos verbrauchte viel Speicher auf dem Embedded Device (bereits 60 Objekte ≈ 139 MB) und verursachte zusätzliche HTTP-Requests auf `zvg-portal.de`. Direkte Browser-Links auf `showAnhang` / `showZvg` schlugen jedoch fehl (HTTP 200, 5-Byte-Body `error`), da `zvg-portal.de` serverseitig den HTTP-`Referer`-Header prüft.
 - **Entscheidung:**
-  - `scraper/zvg_scraper/downloader.py`, `scraper/tests/test_downloader.py`, `backend/app/routes/docs.py` sowie `DOCS_DIR` / `/data/docs` und `docs_dir_exists` werden entfernt.
+  - `scraper/zvg_scraper/downloader.py`, `scraper/tests/test_downloader.py`, `backend/app/routes/docs.py` sowie `DOCS_DIR` / `/data/docs` und `docs_dir_exists` bleiben entfernt.
   - `documents` speichert ausschließlich `external_url` (`https://www.zvg-portal.de/index.php?button=showAnhang...`), `original_filename`, `doc_type`, `size_label` und `created_at`; `scrape_runs.docs_downloaded` heißt nun `docs_indexed`.
   - Bestehende Datenbanken werden durch `_migrate_legacy_schema()` in `scraper/zvg_scraper/db.py` beim nächsten Scraper-Start automatisch und idempotent migriert (inkl. Read-Fallback im Backend für Rolling-Updates).
-  - Im Frontend (`DetailDrawer.tsx`) werden **alle** Materialien — inklusive `foto`-Einträge — ausschließlich als **passive externe Links** (`target="_blank" rel="noopener noreferrer"`) ohne externe `<img>`-Auto-Loads gerendert, ergänzt um einen Hinweis zur `zvg-portal.de`-Referer-Prüfung, einen Link zur Portal-Suche und einen Ein-Klick-Kopierbutton für das `Aktenzeichen`.
-- **Konsequenzen:** `data/` schrumpfte bei 60 Objekten von **143 MB auf 3,4 MB** (–97,6 %). Zero-External-Requests beim Laden der Seite bleiben vollständig erhalten (`scripts/dsgvo_audit.py`: `PASS`).
+  - **Issue #27 (On-Demand-Stream-Proxy):** `backend/app/routes/documents.py` (`GET /api/documents/{doc_id}`) streamt Anhänge erst bei Klick **zustandslos und ohne Disk-Speicherung** von `zvg-portal.de` durch. Es werden serverseitig ausschließlich `User-Agent` und `Referer: <listing.source_url>` gesetzt (keine Client-IP, keine Cookies, keine Weiterleitung von Browser-Headern). Strikte SSRF-Validierung lässt nur `https://(www.)zvg-portal.de/index.php?button=showAnhang...` zu; der `Content-Type` wird über Magic-Bytes bestimmt (`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: private, max-age=300`).
+  - Im Frontend (`DetailDrawer.tsx`) werden **alle** Materialien — inklusive `foto`-Einträge — ausschließlich als **passive Klick-Links** (`/api/documents/{id}`, `target="_blank" rel="noopener noreferrer"`) ohne Auto-Load-`<img>`-Tags gerendert. Der Footer bietet den Ein-Klick-Kopierbutton für das `Aktenzeichen` plus Link zur `Portal-Suche auf zvg-portal.de` (statt eines fehleranfälligen Direktlinks auf `showZvg`).
+- **Konsequenzen:** `data/` schrumpfte bei 60 Objekten von **143 MB auf 3,4 MB** (–97,6 %), Dokumente öffnen sich wieder zuverlässig im Browser (kein `error`-Body), und Zero-External-Requests beim Laden der Seite bleiben vollständig erhalten (`scripts/dsgvo_audit.py`: `PASS`).
 - **Referenzen:** `shared/schema.sql`, `scraper/zvg_scraper/db.py`, `scraper/zvg_scraper/parser.py`, `scraper/zvg_scraper/runner.py`, `backend/app/db.py`, `backend/app/schemas.py`, `frontend/src/components/DetailDrawer.tsx`.
 
 

@@ -76,9 +76,10 @@ zvg-map-nrw/
 │   │   ├── routes/
 │   │   │   ├── health.py
 │   │   │   ├── listings.py
+│   │   │   ├── documents.py      # Zustandsloser On-Demand-Stream-Proxy (Referer-Header, 0 Disk)
 │   │   │   └── tiles.py
 │   │   └── main.py           # FastAPI App, Security-Header & Static-Serving
-│   └── tests/                # 12 pytest-Tests
+│   └── tests/                # 17 pytest-Tests (inkl. test_documents.py)
 ├── frontend/
 │   ├── package.json
 │   ├── package-lock.json
@@ -177,7 +178,7 @@ Antwort:
 ```
 
 ### `GET /api/listings/{listing_id}`
-Liefert sämtliche Felder des Objekts (`beschreibung`, `grundbuch`, `art_der_versteigerung`, `ort_der_versteigerung`, `hinweis`, `grenze_50_eur`, `grenze_70_eur`) sowie die Liste der externen Dokument-Hyperlinks:
+Liefert sämtliche Felder des Objekts (`beschreibung`, `grundbuch`, `art_der_versteigerung`, `ort_der_versteigerung`, `hinweis`, `grenze_50_eur`, `grenze_70_eur`) sowie die Dokument-Liste (Stream-URL + Original-`external_url`):
 ```json
 {
   "documents": [
@@ -187,11 +188,21 @@ Liefert sämtliche Felder des Objekts (`beschreibung`, `grundbuch`, `art_der_ver
       "doc_type": "bekanntmachung",
       "original_filename": "Amtliche_Bekanntmachung.pdf",
       "size_label": "74.36 kB",
-      "url": "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381617&zvg_id=169365"
+      "url": "/api/documents/1",
+      "external_url": "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381617&zvg_id=169365"
     }
   ]
 }
 ```
+
+### `GET /api/documents/{doc_id}`
+Zustandsloser, speicherfreier On-Demand-Streaming-Proxy für Anhänge von `zvg-portal.de`:
+- Liest `external_url` und `source_url` (`Referer`) ausschließlich lesend (`mode=ro`) aus SQLite.
+- Strikte SSRF-Validierung: erlaubt nur `https://(www.)zvg-portal.de/index.php?button=showAnhang...` (sonst `HTTP 400`).
+- Sendet serverseitig ausschließlich `User-Agent` und `Referer: <listing.source_url>` (keine Client-IP, Cookies oder Browser-Header).
+- **Zero Disk Storage:** streamt die Bytes direkt an den Browser durch, ohne Dateien in `/data` abzulegen.
+- Erkennt den `Content-Type` anhand von Magic-Bytes (`%PDF-`, JPEG, PNG, GIF, WebP); verwirft Upstream-`error`-Antworten mit `HTTP 502`.
+- Antwort-Header: `Content-Disposition: inline; filename="..."`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=300`, `Referrer-Policy: no-referrer`.
 
 ### `GET /api/filters`
 Liefert dynamische Filteroptionen inkl. Zählern:
