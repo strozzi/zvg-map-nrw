@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
+    DATA_DIR=/data
+
+RUN groupadd --gid 1000 appuser \
+    && useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin appuser
+
+WORKDIR /app
+
+COPY scraper/requirements.txt /tmp/requirements.txt
+RUN grep -viE '^pytest([<>=!~\[ ]|$)' /tmp/requirements.txt > /tmp/requirements-prod.txt \
+    && pip install --no-cache-dir -r /tmp/requirements-prod.txt \
+    && rm -f /tmp/requirements.txt /tmp/requirements-prod.txt
+
+COPY scraper/zvg_scraper ./zvg_scraper
+COPY shared/schema.sql ./shared/schema.sql
+
+RUN mkdir -p /data/docs \
+    && chown -R 1000:1000 /data
+
+USER 1000:1000
+
+CMD ["python", "-m", "zvg_scraper.main"]
