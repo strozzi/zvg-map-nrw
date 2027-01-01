@@ -82,7 +82,7 @@
 │   ├── package.json                    # Scripts: dev, build (tsc --noEmit && vite build), preview
 │   ├── package-lock.json               # Fixierter Lockfile-Stand (npm ci)
 │   ├── tsconfig.json                   # TypeScript-Konfiguration
-│   ├── vite.config.ts                  # Vite-Build & Dev-Proxy /api -> http://localhost:8080
+│   ├── vite.config.ts                  # Vite-Build & Dev-Proxy /api -> http://localhost:8095
 │   ├── tailwind.config.js              # Tailwind CSS 3.4 Konfiguration
 │   ├── postcss.config.js               # PostCSS + Autoprefixer
 │   ├── index.html                      # lang="de", no-referrer, Inline-SVG-Favicon, 0 ext. Links
@@ -141,7 +141,7 @@ npm --prefix frontend run build
 # Nur TypeScript-Prüfung (Lint-/Type-Gate)
 npx --prefix frontend tsc --noEmit
 
-# Lokaler Dev-Server (proxyt /api -> http://localhost:8080)
+# Lokaler Dev-Server (proxyt /api -> http://localhost:8095)
 npm --prefix frontend run dev
 ```
 
@@ -196,7 +196,7 @@ Jede Laufzeitkonstante ist dokumentiert — keine undokumentierten Magic Values.
 ### Stack / Host (`compose.yaml` & `.env.example`)
 | Variable | Default | Verwendung |
 | :--- | :--- | :--- |
-| `WEBAPP_PORT` | `8080` | Host-Port für `zvg-webapp` (`-> 8080` im Container) |
+| `WEBAPP_PORT` | `8095` | Host-Port für `zvg-webapp` (`-> 8080` im Container) |
 | `DATA_DIR` | `./data` (Host) / `/data` (Container) | Persistentes Volume (`sqlite.db`, `docs/`, `tiles/`, `.scraper_heartbeat`) |
 
 ### `zvg-scraper` (`scraper/zvg_scraper/config.py`)
@@ -262,4 +262,7 @@ Jede Laufzeitkonstante ist dokumentiert — keine undokumentierten Magic Values.
 5. **Dokumentations- & GitHub-Qualitätsregel:**
    - **Jede** größere Änderung und **jeder PR** muss die betroffenen Dokumentationsdateien (`AGENTS.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `RUNBOOK.md`, `HANDOVER.md`) **im selben Commit** mitaktualisieren.
    - **Keine undokumentierten Skripte, Umgebungsvariablen oder Magic Values.**
-   - Workflow: GitHub-Issue → Feature-Branch (`feat/issue-<nr>-<slug>` bzw. `fix/...`, `docs/...`) → Conventional Commits → PR mit `Closes #<nr>` → Review & grüne Tests → Squash-Merge nach `main`.
+   - Workflow: GitHub-Issue → Feature-Branch (`feat/issue-<nr>-<slug>` bzw. `fix/...`, `docs/...`, `chore/...`) → Conventional Commits → PR mit `Closes #<nr>` → Review & grüne Tests → Squash-Merge nach `main`.
+6. **Immer vollständig abnahme- und übergabereif halten (verbindlich):**
+   - `main` darf **niemals** in einem halbfertigen oder ungetesteten Zustand hinterlassen werden.
+   - Vor jedem Abschluss/Merge müssen erfüllt sein: alle `pytest`-Tests grün, `scripts/dsgvo_audit.py` (`PASS`), `docker compose config -q` valide, Container `healthy` und Handover-Doku vollständig synchron.

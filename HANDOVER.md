@@ -19,7 +19,8 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 | [#5](https://github.com/strozzi/zvg-map-nrw/issues/5) | `CLOSED` | [#11](https://github.com/strozzi/zvg-map-nrw/pull/11) | Multi-Stage-Dockerfiles (`zvg-webapp` 239 MB, `zvg-scraper` 203 MB, Non-Root UID `1000`), Dockge-kompatible `compose.yaml` mit HP-t640-Limits (`mem_limit: 256m`, `cpus: 0.50`), Healthchecks & `README.md` |
 | [#6](https://github.com/strozzi/zvg-map-nrw/issues/6) | `CLOSED` | [#12](https://github.com/strozzi/zvg-map-nrw/pull/12) | Realer NRW-Testlauf, Idempotenz-Beweis, `Referer`- & Mixed-Encoding-Fixes (`parser.py`, `runner.py`, `downloader.py`), Regressionstests, `scripts/dsgvo_audit.py` & `docs/DSGVO_AUDIT.md` |
 | [#13](https://github.com/strozzi/zvg-map-nrw/issues/13) | `CLOSED` | [#18](https://github.com/strozzi/zvg-map-nrw/pull/18) | Agent-to-Agent-Handover-Doku für Hermes Agent (`AGENTS.md`, `DECISIONS.md`, `RUNBOOK.md`, `HANDOVER.md`) |
-| [#19](https://github.com/strozzi/zvg-map-nrw/issues/19) | `CLOSED` | *aktueller PR* | Schonendes Delta-Scraping: Nur zukünftige Termine, Vorab-Diff gegen SQLite (`0` Detail-GETs bei unveränderten Objekten), max. `50` neue/Lauf, Delay `1,2 s` + Jitter `0,4 s`, Backoff & Circuit-Breaker |
+| [#19](https://github.com/strozzi/zvg-map-nrw/issues/19) | `CLOSED` | [#20](https://github.com/strozzi/zvg-map-nrw/pull/20) | Schonendes Delta-Scraping: Nur zukünftige Termine, Vorab-Diff gegen SQLite (`0` Detail-GETs bei unveränderten Objekten), max. `50` neue/Lauf, Delay `1,2 s` + Jitter `0,4 s`, Backoff & Circuit-Breaker |
+| [#21](https://github.com/strozzi/zvg-map-nrw/issues/21) | `CLOSED` | *aktueller PR* | Standard-Host-Port auf `8095` umgestellt (Konfliktvermeidung mit `8080`), Port-Check-Anleitung in `RUNBOOK.md` & permanente Regel „immer vollständig abnahme- und übergabereif halten“ in `AGENTS.md` |
 
 ---
 
@@ -79,6 +80,8 @@ Alle offenen Erweiterungsideen sind als trackbare GitHub-Issues mit dem Label `n
 ---
 
 ## 5. Übergabe-Checkliste für Hermes Agent
+
+> **Dauerhafte Regel:** **ZVG-Map NRW muss immer vollständig abnahme- und übergabereif bleiben** — kein ungetesteter Zustand auf `main`, grünes DSGVO-Audit, valider Dockge-Stack und aktuelle Doku in jedem PR.
 
 - [x] Einstiegspunkt [`AGENTS.md`](AGENTS.md) gelesen
 - [x] Architekturentscheidungen & `zvg-portal.de`-Quirks in [`DECISIONS.md`](DECISIONS.md) geprüft
