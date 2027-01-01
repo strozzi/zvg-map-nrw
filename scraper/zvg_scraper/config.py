@@ -71,8 +71,12 @@ class ScraperConfig:
     interval_hours: float = 24.0
     run_on_startup: bool = True
     max_items: int = 0
-    request_delay: float = 0.35
+    max_new_per_run: int = 50
+    request_delay: float = 1.2
+    request_jitter: float = 0.4
     request_timeout: float = 30.0
+    future_only: bool = True
+    max_consecutive_errors: int = 5
     zvg_base_url: str = DEFAULT_ZVG_BASE_URL
     zvg_user_agent: str = DEFAULT_USER_AGENT
     nominatim_url: str = DEFAULT_NOMINATIM_URL
@@ -94,8 +98,14 @@ class ScraperConfig:
         interval_hours = max(0.01, float(os.getenv("SCRAPER_INTERVAL_HOURS", "24")))
         run_on_startup = parse_bool(os.getenv("SCRAPER_RUN_ON_STARTUP"), default=True)
         max_items = max(0, int(os.getenv("SCRAPER_MAX_ITEMS", "0")))
-        request_delay = max(0.0, float(os.getenv("SCRAPER_REQUEST_DELAY", "0.35")))
+        max_new_per_run = max(0, int(os.getenv("SCRAPER_MAX_NEW_PER_RUN", "50")))
+        request_delay = max(0.0, float(os.getenv("SCRAPER_REQUEST_DELAY", "1.2")))
+        request_jitter = max(0.0, float(os.getenv("SCRAPER_REQUEST_JITTER", "0.4")))
         request_timeout = max(1.0, float(os.getenv("SCRAPER_REQUEST_TIMEOUT", "30")))
+        future_only = parse_bool(os.getenv("SCRAPER_FUTURE_ONLY"), default=True)
+        max_consecutive_errors = max(
+            1, int(os.getenv("SCRAPER_MAX_CONSECUTIVE_ERRORS", "5"))
+        )
         zvg_base_url = os.getenv("ZVG_BASE_URL", DEFAULT_ZVG_BASE_URL).rstrip("/")
         nominatim_url = os.getenv("NOMINATIM_URL", DEFAULT_NOMINATIM_URL)
         nominatim_user_agent = os.getenv("NOMINATIM_USER_AGENT", DEFAULT_USER_AGENT)
@@ -113,8 +123,12 @@ class ScraperConfig:
             interval_hours=interval_hours,
             run_on_startup=run_on_startup,
             max_items=max_items,
+            max_new_per_run=max_new_per_run,
             request_delay=request_delay,
+            request_jitter=request_jitter,
             request_timeout=request_timeout,
+            future_only=future_only,
+            max_consecutive_errors=max_consecutive_errors,
             zvg_base_url=zvg_base_url,
             zvg_user_agent=zvg_user_agent,
             nominatim_url=nominatim_url,

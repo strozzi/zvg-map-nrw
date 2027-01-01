@@ -30,7 +30,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-items",
         type=int,
         default=None,
-        help="Maximale Anzahl Objekte pro Bundesland (0 = alle).",
+        help="Maximale Anzahl Objekte pro Bundesland aus der Suchliste (0 = alle).",
+    )
+    parser.add_argument(
+        "--max-new",
+        type=int,
+        default=None,
+        help="Maximale Anzahl neuer/geänderter Detailseiten pro Lauf (Standard: 50, 0 = alle).",
     )
     parser.add_argument(
         "--states",
@@ -83,9 +89,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     config = ScraperConfig.from_env()
     states = parse_states(args.states) if args.states is not None else config.states
     max_items = args.max_items if args.max_items is not None else config.max_items
+    max_new = args.max_new if args.max_new is not None else config.max_new_per_run
 
     if args.once:
-        run_scrape(config, states=states, max_items=max_items)
+        run_scrape(config, states=states, max_items=max_items, max_new_per_run=max_new)
         return 0
 
     stop_event = threading.Event()
@@ -100,9 +107,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     interval_seconds = config.interval_hours * 3600.0
     should_run_immediately = config.run_on_startup or _db_is_empty(config)
     logger.info(
-        "Starting zvg-scraper daemon (states=%s, interval_hours=%s, run_now=%s)",
+        "Starting zvg-scraper daemon (states=%s, interval_hours=%s, max_new_per_run=%s, future_only=%s, run_now=%s)",
         ",".join(states),
         config.interval_hours,
+        max_new,
+        config.future_only,
         should_run_immediately,
     )
 
@@ -110,7 +119,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     while not stop_event.is_set():
         if not first_iteration or should_run_immediately:
             try:
-                run_scrape(config, states=states, max_items=max_items)
+                run_scrape(config, states=states, max_items=max_items, max_new_per_run=max_new)
             except Exception:  # noqa: BLE001
                 logger.exception("Scheduled scrape run failed; will retry next interval")
         first_iteration = False

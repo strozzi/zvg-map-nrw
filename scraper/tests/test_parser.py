@@ -166,6 +166,46 @@ def test_parse_search_results_deduplicates_and_pagination() -> None:
     assert "seite=2" in pages[0]
 
 
+def test_parse_search_results_extracts_delta_metadata_and_future_filter() -> None:
+    from datetime import date
+    from zvg_scraper.parser import is_future_termin, normalize_portal_updated_at
+
+    html = """
+    <html><body><table>
+      <tr>
+        <td>Aktenzeichen</td>
+        <td><a href="index.php?button=showZvg&amp;zvg_id=2001&amp;land_abk=nw">0001 K 0001/2026</a></td>
+        <td>(letzte Aktualisierung 17-11-2026 13:59)</td>
+      </tr>
+      <tr><td>Amtsgericht</td><td colspan="2">Viersen in Nordrhein-Westfalen</td></tr>
+      <tr><td>Termin</td><td colspan="2">Mittwoch, 06. Januar 2027, 09:00 Uhr</td></tr>
+      <tr><td colspan="3"><hr></td></tr>
+      <tr>
+        <td>Aktenzeichen</td>
+        <td><a href="index.php?button=showZvg&amp;zvg_id=2002&amp;land_abk=nw">0002 K 0002/2026</a></td>
+        <td>(letzte Aktualisierung 02-12-2026 08:15)</td>
+      </tr>
+      <tr><td>Termin</td><td colspan="2">Dienstag, 01. Dezember 2026, 10:00 Uhr (Termin aufgehoben)</td></tr>
+      <tr><td colspan="3"><hr></td></tr>
+    </table></body></html>
+    """
+    results = parse_search_results(html, default_land_abk="nw")
+    assert len(results) == 2
+    assert results[0].portal_updated_at == "17-11-2026 13:59"
+    assert results[0].termin_iso == "2027-01-06T09:00:00"
+    assert results[0].is_cancelled is False
+    assert results[1].portal_updated_at == "02-12-2026 08:15"
+    assert results[1].termin_iso == "2026-12-01T10:00:00"
+    assert results[1].is_cancelled is True
+
+    assert normalize_portal_updated_at("17-11-2026 13:59)") == "17-11-2026 13:59"
+    assert normalize_portal_updated_at(" : 17-11-2026 13:59 ") == "17-11-2026 13:59"
+    assert is_future_termin("2027-01-06T09:00:00", today=date(2027, 1, 1)) is True
+    assert is_future_termin("2027-01-01T08:00:00", today=date(2027, 1, 1)) is True
+    assert is_future_termin("2026-12-31T23:59:00", today=date(2027, 1, 1)) is False
+    assert is_future_termin(None, today=date(2027, 1, 1)) is True
+
+
 def test_parse_detail_page_active_with_geoserver_and_whitespace_links() -> None:
     listing = parse_detail_page(DETAIL_HTML_ACTIVE.encode("utf-8"), zvg_id="169365", land_abk="nw")
     assert listing is not None

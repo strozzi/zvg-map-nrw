@@ -116,3 +116,158 @@ def test_run_scrape_cancellation_only_on_full_run(tmp_path: Path) -> None:
     finally:
         zvg_client.close()
         nom_client.close()
+
+
+def test_delta_scraping_skips_unchanged_past_and_respects_cap(tmp_path: Path) -> None:
+    config = ScraperConfig(
+        data_dir=tmp_path,
+        db_path=tmp_path / "sqlite.db",
+        docs_dir=tmp_path / "docs",
+        states=["nw"],
+        request_delay=0.0,
+        request_jitter=0.0,
+        max_new_per_run=1,
+        future_only=True,
+        nominatim_min_interval=1.0,
+    )
+
+    search_v1 = """
+    <html><body><table>
+      <tr>
+        <td>Aktenzeichen</td>
+        <td><a href="index.php?button=showZvg&amp;zvg_id=101&amp;land_abk=nw">One</a></td>
+        <td>(letzte Aktualisierung 01.01.2027)</td>
+      </tr>
+      <tr><td>Termin</td><td colspan="2">Donnerstag, 14. Januar 2027, 10:00 Uhr</td></tr>
+      <tr><td colspan="3"><hr></td></tr>
+      <tr>
+        <td>Aktenzeichen</td>
+        <td><a href="index.php?button=showZvg&amp;zvg_id=102&amp;land_abk=nw">Two</a></td>
+        <td>(letzte Aktualisierung 01.01.2027)</td>
+      </tr>
+      <tr><td>Termin</td><td colspan="2">Freitag, 15. Januar 2027, 11:00 Uhr</td></tr>
+      <tr><td colspan="3"><hr></td></tr>
+      <tr>
+        <td>Aktenzeichen</td>
+        <td><a href="index.php?button=showZvg&amp;zvg_id=103&amp;land_abk=nw">Past</a></td>
+        <td>(letzte Aktualisierung 01.01.2026)</td>
+      </tr>
+      <tr><td>Termin</td><td colspan="2">Dienstag, 01. Dezember 2026, 09:00 Uhr</td></tr>
+      <tr><td colspan="3"><hr></td></tr>
+    </table></body></html>
+    """
+    # Run 4 updates timestamp only for 101
+    search_v2_updated_101 = search_v1.replace(
+        "zvg_id=101&amp;land_abk=nw\">One</a></td>\n        <td>(letzte Aktualisierung 01.01.2027)</td>",
+        "zvg_id=101&amp;land_abk=nw\">One</a></td>\n        <td>(letzte Aktualisierung 02.01.2027)</td>",
+    )
+
+    detail_requests: list[str] = []
+    search_queue = [search_v1, search_v1, search_v1, search_v2_updated_101]
+
+    def zvg_handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "button=Suchen" in url:
+            return httpx.Response(200, text=search_queue.pop(0))
+        if "showZvg" in url:
+            detail_requests.append(url)
+            if "zvg_id=101" in url:
+                return httpx.Response(200, text=DETAIL_101)
+            if "zvg_id=102" in url:
+                return httpx.Response(200, text=DETAIL_102)
+        if "showAnhang" in url:
+            return httpx.Response(200, content=b"%PDF-1.4 mock", headers={"Content-Type": "application/pdf"})
+        return httpx.Response(404)
+
+    def nom_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[{"lat": "50.7753", "lon": "6.0839", "display_name": "NRW"}])
+
+    zvg_client = httpx.Client(transport=httpx.MockTransport(zvg_handler))
+    nom_client = httpx.Client(transport=httpx.MockTransport(nom_handler))
+    try:
+        # Run 1: past item 103 skipped; cap=1 fetches only 101, defers 102
+        s1 = run_scrape(config, zvg_client=zvg_client, nominatim_client=nom_client)
+        assert s1["items_past_skipped"] == 1
+        assert s1["items_inserted"] == 1
+        assert s1["items_deferred"] == 1
+        assert len(detail_requests) == 1
+        assert "zvg_id=101" in detail_requests[0]
+
+        # Run 2: 101 unchanged (0 GETs!), cap fetches deferred 102
+        detail_requests.clear()
+        s2 = run_scrape(config, zvg_client=zvg_client, nominatim_client=nom_client)
+        assert s2["items_skipped_unchanged"] == 1
+        assert s2["items_inserted"] == 1
+        assert s2["items_deferred"] == 0
+        assert len(detail_requests) == 1
+        assert "zvg_id=102" in detail_requests[0]
+
+        # Run 3: BOTH unchanged -> ZERO detail GETs!
+        detail_requests.clear()
+        s3 = run_scrape(config, zvg_client=zvg_client, nominatim_client=nom_client)
+        assert s3["items_skipped_unchanged"] == 2
+        assert s3["items_inserted"] == 0
+        assert s3["items_updated"] == 0
+        assert detail_requests == []
+
+        # Run 4: only 101 changed timestamp -> ONLY 101 fetched!
+        detail_requests.clear()
+        s4 = run_scrape(config, zvg_client=zvg_client, nominatim_client=nom_client)
+        assert s4["items_skipped_unchanged"] == 1
+        assert s4["items_updated"] == 1
+        assert len(detail_requests) == 1
+        assert "zvg_id=101" in detail_requests[0]
+    finally:
+        zvg_client.close()
+        nom_client.close()
+
+
+def test_backoff_and_circuit_breaker_on_http_429(tmp_path: Path) -> None:
+    config = ScraperConfig(
+        data_dir=tmp_path,
+        db_path=tmp_path / "sqlite.db",
+        docs_dir=tmp_path / "docs",
+        states=["nw"],
+        request_delay=0.0,
+        request_jitter=0.0,
+        max_new_per_run=50,
+        max_consecutive_errors=2,
+        nominatim_min_interval=1.0,
+    )
+    three_items_search = """
+    <html><body><table>
+      <tr><td><a href="index.php?button=showZvg&amp;zvg_id=1&amp;land_abk=nw">1</a></td></tr>
+      <tr><td colspan="3"><hr></td></tr>
+      <tr><td><a href="index.php?button=showZvg&amp;zvg_id=2&amp;land_abk=nw">2</a></td></tr>
+      <tr><td colspan="3"><hr></td></tr>
+      <tr><td><a href="index.php?button=showZvg&amp;zvg_id=3&amp;land_abk=nw">3</a></td></tr>
+    </table></body></html>
+    """
+    sleeps: list[float] = []
+    seen_ids: list[str] = []
+
+    def zvg_handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "button=Suchen" in url:
+            return httpx.Response(200, text=three_items_search)
+        seen_ids.append(url)
+        return httpx.Response(429, headers={"Retry-After": "1"})
+
+    zvg_client = httpx.Client(transport=httpx.MockTransport(zvg_handler))
+    nom_client = httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=[])))
+    try:
+        stats = run_scrape(
+            config,
+            zvg_client=zvg_client,
+            nominatim_client=nom_client,
+            backoff_sleep_fn=sleeps.append,
+        )
+        assert stats["status"] == "completed"
+        assert stats["items_inserted"] == 0
+        # Circuit breaker trips after 2 items (never touches zvg_id=3!)
+        assert all("zvg_id=3" not in u for u in seen_ids)
+        assert sleeps  # backoff triggered on 429
+    finally:
+        zvg_client.close()
+        nom_client.close()
+

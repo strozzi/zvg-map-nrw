@@ -44,8 +44,12 @@ chown -R 1000:1000 data
 | `SCRAPER_STATES` | `nw` | Kommagetrennte `zvg-portal.de`-Bundeslandkürzel (z. B. `nw,he,rp,by`) |
 | `SCRAPER_INTERVAL_HOURS` | `24` | Scrape-Intervall in Stunden |
 | `SCRAPER_RUN_ON_STARTUP` | `true` | Sofortiger Scrape-Lauf beim Container-Start |
-| `SCRAPER_MAX_ITEMS` | `0` | Limit pro Bundesland (`0` = alle Termine laden) |
-| `SCRAPER_REQUEST_DELAY` | `0.35` | Wartezeit zwischen HTTP-Requests an `zvg-portal.de` in Sekunden |
+| `SCRAPER_MAX_ITEMS` | `0` | Limit aus der Suchliste pro Bundesland (`0` = alle prüfen) |
+| `SCRAPER_MAX_NEW_PER_RUN` | `50` | Max. neue/geänderte Detailseiten pro Lauf (`0` = unbegrenzt) |
+| `SCRAPER_FUTURE_ONLY` | `true` | Nur zukünftige Termine ab heute abrufen |
+| `SCRAPER_REQUEST_DELAY` | `1.2` | Basis-Pause zwischen HTTP-Requests an `zvg-portal.de` in Sekunden |
+| `SCRAPER_REQUEST_JITTER` | `0.4` | Zusätzlicher zufälliger Jitter (`0..jitter` s) pro Request |
+| `SCRAPER_MAX_CONSECUTIVE_ERRORS` | `5` | Circuit-Breaker nach N aufeinanderfolgenden HTTP-Fehlern |
 | `NOMINATIM_USER_AGENT` | `ZVG-Map-NRW/1.0 (...)` | Aussagekräftiger User-Agent für Nominatim (1 req/s Rate-Limit) |
 | `OSM_TILE_USER_AGENT` | `ZVG-Map-NRW/1.0 (...)` | Aussagekräftiger User-Agent für den serverseitigen OSM-Tile-Proxy |
 | `TILE_CACHE_TTL_DAYS` | `30` | Gültigkeitsdauer gecachter Kartenkacheln in Tagen |
