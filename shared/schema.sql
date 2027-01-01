@@ -49,10 +49,9 @@ CREATE TABLE IF NOT EXISTS documents (
     file_id           TEXT NOT NULL,
     doc_type          TEXT NOT NULL DEFAULT 'sonstiges',   -- bekanntmachung|gutachten|expose|foto|sonstiges
     original_filename TEXT NOT NULL,
-    local_filename    TEXT NOT NULL,                       -- Relative filename inside /data/docs/<safe_listing_id>/
-    mime_type         TEXT,
-    size_bytes        INTEGER,
-    downloaded_at     TEXT NOT NULL,
+    external_url      TEXT NOT NULL,                       -- Direct zvg-portal.de attachment URL (no local download)
+    size_label        TEXT,                                -- Raw size label from portal e.g. "74.36 kB"
+    created_at        TEXT NOT NULL,
     UNIQUE(listing_id, file_id),
     FOREIGN KEY(listing_id) REFERENCES listings(id) ON DELETE CASCADE
 );
@@ -78,7 +77,7 @@ CREATE TABLE IF NOT EXISTS scrape_runs (
     items_inserted  INTEGER NOT NULL DEFAULT 0,
     items_updated   INTEGER NOT NULL DEFAULT 0,
     items_cancelled INTEGER NOT NULL DEFAULT 0,
-    docs_downloaded INTEGER NOT NULL DEFAULT 0,
+    docs_indexed    INTEGER NOT NULL DEFAULT 0,
     geocoded_ok     INTEGER NOT NULL DEFAULT 0,
     status          TEXT NOT NULL DEFAULT 'running',       -- running|completed|failed
     error_message   TEXT

@@ -27,7 +27,6 @@ def _make_settings(tmp_path: Path, *, ttl_days: int = 30) -> Settings:
     return Settings(
         data_dir=data_dir,
         db_path=data_dir / "sqlite.db",
-        docs_dir=data_dir / "docs",
         tiles_dir=data_dir / "tiles",
         static_dir=tmp_path / "static",
         osm_tile_url_template="https://tile.openstreetmap.org/{z}/{x}/{y}.png",

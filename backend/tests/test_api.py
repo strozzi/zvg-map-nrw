@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.config import Settings
-from backend.app.db import compute_limits, open_readonly_db, safe_listing_dir
+from backend.app.db import compute_limits, open_readonly_db
 from backend.app.main import create_app
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -18,16 +18,13 @@ SCHEMA_SQL = (REPO_ROOT / "shared" / "schema.sql").read_text(encoding="utf-8")
 
 def _make_settings(tmp_path: Path, *, create_dirs: bool = True) -> Settings:
     data_dir = tmp_path / "data"
-    docs_dir = data_dir / "docs"
     tiles_dir = data_dir / "tiles"
     static_dir = tmp_path / "static"
     if create_dirs:
-        docs_dir.mkdir(parents=True, exist_ok=True)
         tiles_dir.mkdir(parents=True, exist_ok=True)
     return Settings(
         data_dir=data_dir,
         db_path=data_dir / "sqlite.db",
-        docs_dir=docs_dir,
         tiles_dir=tiles_dir,
         static_dir=static_dir,
         osm_tile_url_template="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -198,9 +195,8 @@ def _seed_db(db_path: Path) -> None:
             "381617",
             "bekanntmachung",
             "Amtliche_Bekanntmachung.pdf",
-            "381617_Amtliche_Bekanntmachung.pdf",
-            "application/pdf",
-            76144,
+            "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381617&zvg_id=1001",
+            "74.36 kB",
             "2027-01-01T10:00:00Z",
         ),
         (
@@ -208,9 +204,8 @@ def _seed_db(db_path: Path) -> None:
             "381618",
             "gutachten",
             "Gutachten.pdf",
-            "381618_Gutachten.pdf",
-            "application/pdf",
-            1024000,
+            "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381618&zvg_id=1001",
+            "1.02 MB",
             "2027-01-01T10:01:00Z",
         ),
         (
@@ -218,18 +213,17 @@ def _seed_db(db_path: Path) -> None:
             "400001",
             "foto",
             "Frontansicht.png",
-            "400001_Frontansicht.png",
-            "image/png",
-            12345,
+            "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=400001&zvg_id=1002",
+            "12.06 kB",
             "2027-01-01T10:02:00Z",
         ),
     ]
     conn.executemany(
         """
         INSERT INTO documents (
-            listing_id, file_id, doc_type, original_filename, local_filename,
-            mime_type, size_bytes, downloaded_at
-        ) VALUES (?,?,?,?,?,?,?,?)
+            listing_id, file_id, doc_type, original_filename, external_url,
+            size_label, created_at
+        ) VALUES (?,?,?,?,?,?,?)
         """,
         documents,
     )
@@ -238,7 +232,7 @@ def _seed_db(db_path: Path) -> None:
         """
         INSERT INTO scrape_runs (
             started_at, finished_at, states, items_found, items_inserted,
-            items_updated, items_cancelled, docs_downloaded, geocoded_ok,
+            items_updated, items_cancelled, docs_indexed, geocoded_ok,
             status, error_message
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
@@ -266,7 +260,6 @@ def test_helpers() -> None:
     assert compute_limits(100.01) == (round(100.01 * 0.5, 2), round(100.01 * 0.7, 2))
     assert compute_limits(333.33) == (166.66, 233.33)
     assert compute_limits(None) == (None, None)
-    assert safe_listing_dir("nw:169365") == "nw_169365"
 
 
 def test_missing_db_graceful_handling(tmp_path: Path) -> None:
@@ -279,7 +272,6 @@ def test_missing_db_graceful_handling(tmp_path: Path) -> None:
         "status": "ok",
         "db_ready": False,
         "listing_count": 0,
-        "docs_dir_exists": False,
     }
     assert health.headers["referrer-policy"] == "no-referrer"
     assert health.headers["x-content-type-options"] == "nosniff"
@@ -316,7 +308,6 @@ def test_health_and_readonly_enforcement(tmp_path: Path) -> None:
         "status": "ok",
         "db_ready": True,
         "listing_count": 4,
-        "docs_dir_exists": True,
     }
 
 
@@ -441,66 +432,20 @@ def test_listing_detail_and_404(tmp_path: Path) -> None:
     assert detail["grenze_50_eur"] == 219500.0
     assert detail["grenze_70_eur"] == 307300.0
     assert len(detail["documents"]) == 2
-    assert detail["documents"][0]["url"] == "/api/docs/nw_1001/381617_Amtliche_Bekanntmachung.pdf"
-    assert detail["documents"][1]["url"] == "/api/docs/nw_1001/381618_Gutachten.pdf"
+    assert detail["documents"][0]["url"] == "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381617&zvg_id=1001"
+    assert detail["documents"][0]["size_label"] == "74.36 kB"
+    assert detail["documents"][1]["url"] == "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381618&zvg_id=1001"
+    assert detail["documents"][1]["size_label"] == "1.02 MB"
 
     assert client.get("/api/listings/nw:999999").status_code == 404
 
 
-def test_docs_delivery_and_path_traversal_protection(tmp_path: Path) -> None:
+def test_local_docs_endpoint_removed(tmp_path: Path) -> None:
     settings = _make_settings(tmp_path)
-    secret_file = settings.data_dir / "sqlite.db"
-    secret_file.write_bytes(b"SECRET_DB_BYTES")
-
-    doc_dir = settings.docs_dir / "nw_1001"
-    doc_dir.mkdir(parents=True)
-    pdf_path = doc_dir / "381617_Amtliche_Bekanntmachung.pdf"
-    pdf_path.write_bytes(b"%PDF-1.4 mock pdf")
-    png_path = doc_dir / "foto.png"
-    png_path.write_bytes(b"\x89PNG\r\n\x1a\nfake")
-
-    # Symlink escaping DOCS_DIR (file level)
-    escape_link = doc_dir / "evil.pdf"
-    escape_link.symlink_to(secret_file)
-
-    # Symlink escaping DOCS_DIR (directory level)
-    outside_dir = tmp_path / "outside"
-    outside_dir.mkdir()
-    (outside_dir / "leak.pdf").write_bytes(b"LEAK")
-    (settings.docs_dir / "linked_dir").symlink_to(outside_dir)
-
+    _seed_db(settings.db_path)
     client = TestClient(create_app(settings))
-
-    # Valid PDF
-    res = client.get("/api/docs/nw_1001/381617_Amtliche_Bekanntmachung.pdf")
-    assert res.status_code == 200
-    assert res.headers["content-type"].startswith("application/pdf")
-    assert "inline" in res.headers["content-disposition"]
-    assert res.headers["x-content-type-options"] == "nosniff"
-    assert res.content == b"%PDF-1.4 mock pdf"
-
-    # Valid PNG
-    res = client.get("/api/docs/nw_1001/foto.png")
-    assert res.status_code == 200
-    assert res.headers["content-type"].startswith("image/png")
-
-    # Missing file
-    assert client.get("/api/docs/nw_1001/missing.pdf").status_code == 404
-
-    # Path traversal attempts
-    for bad_path in (
-        "/api/docs/../sqlite.db",
-        "/api/docs/%2e%2e/sqlite.db",
-        "/api/docs/nw_1001/%2e%2e/sqlite.db",
-        "/api/docs/nw_1001/..%2F..%2Fsqlite.db",
-        "/api/docs/nw_1001/..%5Csqlite.db",
-        "/api/docs/nw_1001/evil.pdf",
-        "/api/docs/linked_dir/leak.pdf",
-    ):
-        resp = client.get(bad_path)
-        assert resp.status_code in (400, 403, 404), f"Expected block for {bad_path}, got {resp.status_code}"
-        assert b"SECRET_DB_BYTES" not in resp.content
-        assert b"LEAK" not in resp.content
+    assert client.get("/api/docs/nw_1001/381617_Amtliche_Bekanntmachung.pdf").status_code == 404
+    assert client.get("/api/docs/../sqlite.db").status_code == 404
 
 
 def test_spa_static_serving_and_fallback(tmp_path: Path) -> None:

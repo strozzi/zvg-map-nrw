@@ -47,9 +47,9 @@ def test_run_scrape_cancellation_only_on_full_run(tmp_path: Path) -> None:
     config = ScraperConfig(
         data_dir=tmp_path,
         db_path=tmp_path / "sqlite.db",
-        docs_dir=tmp_path / "docs",
         states=["nw"],
         request_delay=0.0,
+        request_jitter=0.0,
         nominatim_min_interval=1.0,
     )
 
@@ -70,10 +70,7 @@ def test_run_scrape_cancellation_only_on_full_run(tmp_path: Path) -> None:
             assert request.headers.get("referer"), "Missing Referer on showZvg"
             return httpx.Response(200, text=DETAIL_102)
         if "showAnhang" in url:
-            assert request.headers.get("referer"), "Missing Referer on showAnhang"
-            return httpx.Response(
-                200, content=b"%PDF-1.4 mock", headers={"Content-Type": "application/pdf"}
-            )
+            raise AssertionError("Scraper must NOT download attachments locally!")
         return httpx.Response(404)
 
     def nom_handler(request: httpx.Request) -> httpx.Response:
@@ -84,20 +81,21 @@ def test_run_scrape_cancellation_only_on_full_run(tmp_path: Path) -> None:
     zvg_client = httpx.Client(transport=httpx.MockTransport(zvg_handler))
     nom_client = httpx.Client(transport=httpx.MockTransport(nom_handler))
     try:
-        # 1. Full run: inserts 101 and 102
+        # 1. Full run: inserts 101 and 102 and indexes 1 external link (0 downloads!)
         stats1 = run_scrape(config, max_items=0, zvg_client=zvg_client, nominatim_client=nom_client)
         assert stats1["items_found"] == 2
         assert stats1["items_inserted"] == 2
-        assert stats1["docs_downloaded"] == 1
+        assert stats1["docs_indexed"] == 1
         assert stats1["geocoded_ok"] == 2
         assert config.heartbeat_path.is_file()
+        assert not (tmp_path / "docs").exists()
 
         # 2. Limited run (max_items=1): must NOT cancel 102
         stats2 = run_scrape(config, max_items=1, zvg_client=zvg_client, nominatim_client=nom_client)
         assert stats2["items_found"] == 1
         assert stats2["items_updated"] == 1
         assert stats2["items_cancelled"] == 0
-        assert stats2["docs_downloaded"] == 0  # idempotent!
+        assert stats2["docs_indexed"] == 1
 
         # 3. Full run where only 101 is returned: MUST cancel 102
         stats3 = run_scrape(config, max_items=0, zvg_client=zvg_client, nominatim_client=nom_client)
@@ -122,7 +120,6 @@ def test_delta_scraping_skips_unchanged_past_and_respects_cap(tmp_path: Path) ->
     config = ScraperConfig(
         data_dir=tmp_path,
         db_path=tmp_path / "sqlite.db",
-        docs_dir=tmp_path / "docs",
         states=["nw"],
         request_delay=0.0,
         request_jitter=0.0,
@@ -226,7 +223,6 @@ def test_backoff_and_circuit_breaker_on_http_429(tmp_path: Path) -> None:
     config = ScraperConfig(
         data_dir=tmp_path,
         db_path=tmp_path / "sqlite.db",
-        docs_dir=tmp_path / "docs",
         states=["nw"],
         request_delay=0.0,
         request_jitter=0.0,

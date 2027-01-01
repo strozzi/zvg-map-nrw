@@ -20,7 +20,7 @@ RUN grep -viE '^pytest([<>=!~\[ ]|$)' /tmp/requirements.txt > /tmp/requirements-
 COPY scraper/zvg_scraper ./zvg_scraper
 COPY shared/schema.sql ./shared/schema.sql
 
-RUN mkdir -p /data/docs \
+RUN mkdir -p /data \
     && chown -R 1000:1000 /data
 
 USER 1000:1000

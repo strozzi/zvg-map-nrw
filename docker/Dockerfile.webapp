@@ -32,7 +32,7 @@ RUN grep -viE '^pytest([<>=!~\[ ]|$)' /tmp/requirements.txt > /tmp/requirements-
 COPY backend/app ./app
 COPY --from=frontend-builder /build/dist ./static
 
-RUN mkdir -p /data/docs /data/tiles \
+RUN mkdir -p /data/tiles \
     && chown -R 1000:1000 /data
 
 USER 1000:1000

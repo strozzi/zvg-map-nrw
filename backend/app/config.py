@@ -18,7 +18,6 @@ DEFAULT_TILE_REQUEST_TIMEOUT = 10.0
 class Settings:
     data_dir: Path
     db_path: Path
-    docs_dir: Path
     tiles_dir: Path
     static_dir: Path
     osm_tile_url_template: str
@@ -31,7 +30,6 @@ def load_settings() -> Settings:
     """Load runtime configuration from environment variables."""
     data_dir = Path(os.environ.get("DATA_DIR", DEFAULT_DATA_DIR))
     db_path = Path(os.environ.get("DB_PATH", str(data_dir / "sqlite.db")))
-    docs_dir = Path(os.environ.get("DOCS_DIR", str(data_dir / "docs")))
     tiles_dir = Path(os.environ.get("TILES_DIR", str(data_dir / "tiles")))
     static_dir = Path(os.environ.get("STATIC_DIR", DEFAULT_STATIC_DIR))
     osm_tile_url_template = os.environ.get(
@@ -50,7 +48,6 @@ def load_settings() -> Settings:
     return Settings(
         data_dir=data_dir,
         db_path=db_path,
-        docs_dir=docs_dir,
         tiles_dir=tiles_dir,
         static_dir=static_dir,
         osm_tile_url_template=osm_tile_url_template,

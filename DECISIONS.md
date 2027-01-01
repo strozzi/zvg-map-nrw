@@ -68,22 +68,20 @@ Dokumentiert alle wesentlichen Architekturentscheidungen und im Echtbetrieb entd
 - **Status:** Akzeptiert (entdeckt bei Live-Tests in Issue #1 & #6)
 - **Kontext:** `zvg-portal.de` ist eine historisch gewachsene PHP-/HTML-Anwendung mit mehreren undokumentierten Fallstricken:
   1. **Such-Formular (POST):** `GET /index.php?button=Suchen` liefert `ERRROR: falsche Parameter übergeben`. Funktionierender Request: `POST https://www.zvg-portal.de/index.php?button=Suchen&all=1` mit Header `Referer: https://www.zvg-portal.de/index.php?button=Termine+suchen` und Form-Daten `ger_name=-- Alle Amtsgerichte --`, `order_by=2`, `land_abk=<state>`, `ger_id=0`. Falls `all=1` keine Treffer liefert, automatischer Fallback auf paginiertes `button=Suchen` (gedeckelt auf `_MAX_PAGINATION_PAGES = 50`).
-  2. **`Referer`-Pflicht (kritisch!):** Sowohl `showZvg` als auch `showAnhang` antworten mit **HTTP 200 und 5-Byte-Body `error`**, wenn der `Referer`-Header fehlt. Lösung: `runner.py` sendet `Referer: .../index.php?button=Suchen` auf Detailseiten; `downloader.py` sendet `Referer: <detail_source_url>` auf Anhängen und verwirft `content.strip().lower() == b"error"`.
+  2. **`Referer`-Pflicht (kritisch!):** Sowohl `showZvg` als auch `showAnhang` antworten mit **HTTP 200 und 5-Byte-Body `error`**, wenn der `Referer`-Header fehlt oder von einem externen Origin stammt. Lösung im Scraper: `runner.py` sendet `Referer: .../index.php?button=Suchen` auf Detailseiten. Im Frontend (seit ADR-012) öffnet ein Nutzerklick direkt `zvg-portal.de`, und `DetailDrawer.tsx` bietet einen Hinweis + Ein-Klick-Kopierbutton für das `Aktenzeichen` sowie Link zur Portal-Suche.
   3. **Mixed-Encoding (kritisch!):** Das HTML-`<meta>`-Tag behauptet `ISO-8859-1`; im Header stehen teils rohe Latin-1-Bytes (z. B. `L\xe4nder` an Byte 389), während der **Body UTF-8** ist! Striktes `decode("utf-8")` schlägt fehl, und blindes Fallback auf `cp1252` erzeugt Mojibake (`Düsseldorf` → `DÃ¼sseldorf`, `Köln` → `KÃ¶ln`), was 14/60 Nominatim-Anfragen scheitern ließ. Lösung in `decode_html()`: Prüft das `cp1252`-Ergebnis auf `_MOJIBAKE_MARKERS` und wählt dann `raw.decode("utf-8", errors="replace")`. Geokodierquote stieg dadurch von **76,7 % auf 100,0 %**.
-  4. **Trailing Whitespace in `showAnhang`-Links:** Manche `<a href="...?button=showAnhang... ">`-Attribute enden auf Leerzeichen → `.strip()` vor dem Parsen/Laden.
+  4. **Trailing Whitespace in `showAnhang`-Links:** Manche `<a href="...?button=showAnhang... ">`-Attribute enden auf Leerzeichen → `.strip()` vor dem Parsen.
   5. **Strukturierte Adresse über GeoServer-Link:** NRW-Detailseiten verlinken `https://map.nrw/client/?ref_src=zvg&strasse=...&hnr=...&plz=...&ort=...`. Der Parser liest zuerst diese strukturierten Parameter aus und nutzt Regex-Fallback für PLZ/Ort nur bei Abwesenheit (wichtig für andere Bundesländer).
   6. **HTML-Selektoren:** Amtsgericht aus `#micronavi` (`Amtsgericht: <Name> in <Bundesland>`), Kerndaten aus `table#anzeige`, Objektart aus `<strong>` in Zeile `Objekt/Lage`.
   7. **Status- & Wertgrenzen-Erkennung:** `aufgehoben` in Termin/Hinweis → `status = 'cancelled'`; `weggefallen` + (`5/10`/`7/10`/`wertgrenzen`) → `wertgrenzen_weggefallen = 1`.
   8. **Multi-Hausnummern-Adressen:** Bei Adressen wie `Rösrather Straße 152, 154, 51107 Köln` kann das letzte Komma-Segment vor der PLZ nur die Hausnummer (`154`) sein. Der `PLZ + Ort`-Fallback in `NominatimGeocoder` fängt dies zuverlässig ab.
-- **Referenzen:** `scraper/zvg_scraper/parser.py`, `scraper/zvg_scraper/runner.py`, `scraper/zvg_scraper/downloader.py`, `scraper/tests/test_parser.py`, `scraper/tests/test_downloader.py`, `scraper/tests/test_runner.py`.
+- **Referenzen:** `scraper/zvg_scraper/parser.py`, `scraper/zvg_scraper/runner.py`, `scraper/tests/test_parser.py`, `scraper/tests/test_runner.py`.
 
 ---
 
 ## ADR-008: Lokale Dokumentenspeicherung & strikter Path-Traversal-Schutz
-- **Status:** Akzeptiert (Issue #2, #3)
-- **Kontext:** Nutzer sollen Gutachten, Bekanntmachungen, Exposés und Fotos ohne externe Verbindung zu `zvg-portal.de` abrufen können.
-- **Entscheidung:** Anhänge werden idempotent und atomar (`.tmp` → `os.replace`) unter `/data/docs/<safe_listing_id>/<file_id>_<safe_filename>` gespeichert (`:` → `_`). `GET /api/docs/{listing_dir}/{filename}` prüft URL-dekodierte Segmente auf `..`, `/`, `\`, `\x00` sowie `Path.resolve().is_relative_to(docs_root)` (blockiert auch Symlink-Escapes) und setzt `Content-Disposition: inline` + `X-Content-Type-Options: nosniff`.
-- **Referenzen:** `scraper/zvg_scraper/downloader.py`, `backend/app/routes/docs.py`, `backend/tests/test_api.py`.
+- **Status:** **Abgelöst durch ADR-012** (Issue #23)
+- **Ursprüngliche Entscheidung:** Anhänge wurden lokal unter `/data/docs/` gespeichert und via `/api/docs/...` ausgeliefert. Seit Issue #23 werden keine PDFs oder Fotos mehr lokal heruntergeladen oder gehostet; `downloader.py` und `routes/docs.py` wurden entfernt.
 
 ---
 
@@ -113,4 +111,18 @@ Dokumentiert alle wesentlichen Architekturentscheidungen und im Echtbetrieb entd
   - **Sanftes Rate-Limiting & Schutzmechanismen:** `SCRAPER_REQUEST_DELAY=1.2` + `SCRAPER_REQUEST_JITTER=0.4` s, streng sequenziell, exponentielles Backoff bei HTTP `429`/`502`/`503`/`504` (respektiert `Retry-After`) sowie Circuit-Breaker (`SCRAPER_MAX_CONSECUTIVE_ERRORS=5`, bei vorzeitigem Abbruch keine Stornierung ungesehener Einträge).
 - **Konsequenzen:** Im Regelbetrieb reduziert sich die Last auf `zvg-portal.de` von ~890 auf **1 Such-POST + wenige neue/geänderte Detailseiten** pro Tag.
 - **Referenzen:** `scraper/zvg_scraper/parser.py`, `scraper/zvg_scraper/db.py`, `scraper/zvg_scraper/config.py`, `scraper/zvg_scraper/runner.py`, `scraper/zvg_scraper/main.py`, `compose.yaml`, `.env.example`.
+
+---
+
+## ADR-012: Nur externe Dokument-Hyperlinks statt lokalem Download
+- **Status:** Akzeptiert (Issue #23; löst ADR-008 ab)
+- **Kontext:** Das lokale Herunterladen und Hosten von PDFs, Gutachten, Exposés und Objektfotos verbrauchte viel Speicher auf dem HP t640 (bereits 60 Objekte ≈ 139 MB) und verursachte zusätzliche HTTP-Requests auf `zvg-portal.de`.
+- **Entscheidung:**
+  - `scraper/zvg_scraper/downloader.py`, `scraper/tests/test_downloader.py`, `backend/app/routes/docs.py` sowie `DOCS_DIR` / `/data/docs` und `docs_dir_exists` werden entfernt.
+  - `documents` speichert ausschließlich `external_url` (`https://www.zvg-portal.de/index.php?button=showAnhang...`), `original_filename`, `doc_type`, `size_label` und `created_at`; `scrape_runs.docs_downloaded` heißt nun `docs_indexed`.
+  - Bestehende Datenbanken werden durch `_migrate_legacy_schema()` in `scraper/zvg_scraper/db.py` beim nächsten Scraper-Start automatisch und idempotent migriert (inkl. Read-Fallback im Backend für Rolling-Updates).
+  - Im Frontend (`DetailDrawer.tsx`) werden **alle** Materialien — inklusive `foto`-Einträge — ausschließlich als **passive externe Links** (`target="_blank" rel="noopener noreferrer"`) ohne externe `<img>`-Auto-Loads gerendert, ergänzt um einen Hinweis zur `zvg-portal.de`-Referer-Prüfung, einen Link zur Portal-Suche und einen Ein-Klick-Kopierbutton für das `Aktenzeichen`.
+- **Konsequenzen:** `data/` schrumpfte bei 60 Objekten von **143 MB auf 3,4 MB** (–97,6 %). Zero-External-Requests beim Laden der Seite bleiben vollständig erhalten (`scripts/dsgvo_audit.py`: `PASS`).
+- **Referenzen:** `shared/schema.sql`, `scraper/zvg_scraper/db.py`, `scraper/zvg_scraper/parser.py`, `scraper/zvg_scraper/runner.py`, `backend/app/db.py`, `backend/app/schemas.py`, `frontend/src/components/DetailDrawer.tsx`.
+
 

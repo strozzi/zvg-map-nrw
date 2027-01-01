@@ -17,13 +17,98 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _table_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
+    rows = conn.execute(f"PRAGMA table_info({table_name})").fetchall()
+    return {str(row["name"]) for row in rows}
+
+
+def _format_size_bytes(size_bytes: int | None) -> str | None:
+    if size_bytes is None or size_bytes <= 0:
+        return None
+    if size_bytes >= 1024 * 1024:
+        return f"{size_bytes / (1024 * 1024):.2f} MB"
+    if size_bytes >= 1024:
+        return f"{size_bytes / 1024:.2f} kB"
+    return f"{size_bytes} B"
+
+
+def _migrate_legacy_schema(conn: sqlite3.Connection) -> None:
+    """Upgrade legacy local-download schema in place without losing existing listings."""
+    doc_cols = _table_columns(conn, "documents")
+    if doc_cols and "external_url" not in doc_cols:
+        legacy_rows = conn.execute(
+            """
+            SELECT d.listing_id, d.file_id, d.doc_type, d.original_filename,
+                   d.size_bytes, d.downloaded_at, l.land_abk, l.zvg_id
+            FROM documents d
+            LEFT JOIN listings l ON l.id = d.listing_id
+            """
+        ).fetchall()
+        conn.execute("DROP TABLE documents")
+        conn.execute(
+            """
+            CREATE TABLE documents (
+                id                INTEGER PRIMARY KEY AUTOINCREMENT,
+                listing_id        TEXT NOT NULL,
+                file_id           TEXT NOT NULL,
+                doc_type          TEXT NOT NULL DEFAULT 'sonstiges',
+                original_filename TEXT NOT NULL,
+                external_url      TEXT NOT NULL,
+                size_label        TEXT,
+                created_at        TEXT NOT NULL,
+                UNIQUE(listing_id, file_id),
+                FOREIGN KEY(listing_id) REFERENCES listings(id) ON DELETE CASCADE
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_documents_listing_id ON documents(listing_id)"
+        )
+        migrated_params = []
+        for row in legacy_rows:
+            land_abk = row["land_abk"]
+            zvg_id = row["zvg_id"]
+            if not land_abk or not zvg_id:
+                continue
+            ext_url = (
+                f"https://www.zvg-portal.de/index.php"
+                f"?button=showAnhang&land_abk={land_abk}&file_id={row['file_id']}&zvg_id={zvg_id}"
+            )
+            migrated_params.append(
+                (
+                    row["listing_id"],
+                    row["file_id"],
+                    row["doc_type"] or "sonstiges",
+                    row["original_filename"] or f"anhang_{row['file_id']}.pdf",
+                    ext_url,
+                    _format_size_bytes(row["size_bytes"]),
+                    row["downloaded_at"] or utc_now_iso(),
+                )
+            )
+        if migrated_params:
+            conn.executemany(
+                """
+                INSERT OR IGNORE INTO documents (
+                    listing_id, file_id, doc_type, original_filename,
+                    external_url, size_label, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                migrated_params,
+            )
+
+    run_cols = _table_columns(conn, "scrape_runs")
+    if run_cols and "docs_indexed" not in run_cols and "docs_downloaded" in run_cols:
+        conn.execute("ALTER TABLE scrape_runs RENAME COLUMN docs_downloaded TO docs_indexed")
+
+
 def init_schema(conn: sqlite3.Connection, schema_path: Path | None = None) -> None:
-    """Initialize database tables and indexes from ``shared/schema.sql``."""
+    """Initialize database tables and indexes from ``shared/schema.sql`` and migrate legacy schemas."""
     resolved = find_schema_path(schema_path)
     if not resolved.is_file():
         raise FileNotFoundError(f"SQLite schema file not found: {resolved}")
     sql = resolved.read_text(encoding="utf-8")
     conn.executescript(sql)
+    _migrate_legacy_schema(conn)
     # Re-apply pragmas after executescript for this connection
     conn.execute("PRAGMA journal_mode = WAL;")
     conn.execute("PRAGMA foreign_keys = ON;")
@@ -340,35 +425,32 @@ def upsert_document(
     file_id: str,
     doc_type: str,
     original_filename: str,
-    local_filename: str,
-    mime_type: str | None,
-    size_bytes: int | None,
-    downloaded_at: str | None = None,
+    external_url: str,
+    size_label: str | None = None,
+    created_at: str | None = None,
 ) -> None:
-    """Insert or update metadata for a downloaded attachment."""
-    timestamp = downloaded_at or utc_now_iso()
+    """Insert or update external hyperlink metadata for a listing attachment."""
+    timestamp = created_at or utc_now_iso()
     conn.execute(
         """
         INSERT INTO documents (
             listing_id, file_id, doc_type, original_filename,
-            local_filename, mime_type, size_bytes, downloaded_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            external_url, size_label, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(listing_id, file_id) DO UPDATE SET
             doc_type = excluded.doc_type,
             original_filename = excluded.original_filename,
-            local_filename = excluded.local_filename,
-            mime_type = excluded.mime_type,
-            size_bytes = excluded.size_bytes,
-            downloaded_at = excluded.downloaded_at
+            external_url = excluded.external_url,
+            size_label = excluded.size_label,
+            created_at = excluded.created_at
         """,
         (
             listing_id,
             file_id,
             doc_type,
             original_filename,
-            local_filename,
-            mime_type,
-            size_bytes,
+            external_url,
+            size_label,
             timestamp,
         ),
     )
@@ -452,7 +534,7 @@ def finish_scrape_run(
     items_inserted: int = 0,
     items_updated: int = 0,
     items_cancelled: int = 0,
-    docs_downloaded: int = 0,
+    docs_indexed: int = 0,
     geocoded_ok: int = 0,
     error_message: str | None = None,
     finished_at: str | None = None,
@@ -467,7 +549,7 @@ def finish_scrape_run(
             items_inserted = ?,
             items_updated = ?,
             items_cancelled = ?,
-            docs_downloaded = ?,
+            docs_indexed = ?,
             geocoded_ok = ?,
             status = ?,
             error_message = ?
@@ -479,7 +561,7 @@ def finish_scrape_run(
             items_inserted,
             items_updated,
             items_cancelled,
-            docs_downloaded,
+            docs_indexed,
             geocoded_ok,
             status,
             error_message,

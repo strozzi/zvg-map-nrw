@@ -5,7 +5,7 @@
 **ZVG-Map NRW** ist eine schlanke, DSGVO-konforme Webapplikation zur Karten- und Listendarstellung öffentlicher Zwangsversteigerungstermine in Nordrhein-Westfalen (modular erweiterbar auf weitere Bundesländer über `SCRAPER_STATES`).
 
 Zentrale Architekturvorgaben:
-- **Strikte Diensttrennung:** Ein ressourcenschonender Hintergrund-Scraper (`zvg-scraper`) schreibt in `/data`, während die FastAPI-Webapp (`zvg-webapp`) die SQLite-Datenbank und Dokumente ausschließlich **lesend** (`mode=ro`) nutzt.
+- **Strikte Diensttrennung:** Ein ressourcenschonender Hintergrund-Scraper (`zvg-scraper`) schreibt in `/data`, während die FastAPI-Webapp (`zvg-webapp`) die SQLite-Datenbank ausschließlich **lesend** (`mode=ro`) nutzt.
 - **HP t640 Thin-Client-Optimierung:** Kein Headless-Browser (kein Chromium/Playwright), ein einzelner `uvicorn`-Worker, klare `mem_limit`- und `cpus`-Grenzen in `compose.yaml`.
 - **DSGVO / Zero External Requests:** Im Browser werden ausschließlich Ressourcen vom eigenen Origin geladen (lokal gebündeltes Frontend, lokale Icons, System-Fonts, Kartenkacheln über `/api/tiles/{z}/{x}/{y}.png`).
 - **Datensparsamkeit:** Es werden ausschließlich amtliche Objekt-, Bewertungs-, Gerichts- und Termindaten verarbeitet.
@@ -27,11 +27,10 @@ Zentrale Architekturvorgaben:
                                        v
                 +----------------------+----------------------+
                 |             Persistent Volume /data          |
-                |  - sqlite.db (WAL-Modus)                     |
-                |  - docs/<safe_listing_id>/<file_id>_<name>   |
+                |  - sqlite.db (WAL-Modus, inkl. ext. Links)   |
                 |  - tiles/{z}/{x}/{y}.png (Disk-Cache + TTL)  |
                 +----------------------+----------------------+
-                                       | (DB + docs: Read-Only; tiles: Write)
+                                       | (DB: Read-Only; tiles: Write)
                                        v
 +------------------+   +---------------+---------------+   +------------------------+
 |  Browser (User)  |<->|           zvg-webapp          |<->| tile.openstreetmap.org |
@@ -46,7 +45,7 @@ Zentrale Architekturvorgaben:
 zvg-map-nrw/
 ├── AGENTS.md                 # Maschinenlesbarer Einstiegspunkt für Folge-Agenten
 ├── ARCHITECTURE.md           # Systemarchitektur, Schema & API-Vertrag
-├── DECISIONS.md              # ADR-Log (ADR-001 bis ADR-010)
+├── DECISIONS.md              # ADR-Log (ADR-001 bis ADR-012)
 ├── RUNBOOK.md                # Betrieb, Dockge-Updates, Troubleshooting, Multi-Land
 ├── HANDOVER.md               # Abschluss-Status & offene next-phase-Issues
 ├── README.md                 # Benutzerübersicht & Dockge-Schnellstart
@@ -60,14 +59,13 @@ zvg-map-nrw/
 │   ├── requirements.txt
 │   ├── zvg_scraper/
 │   │   ├── config.py         # Env-Konfiguration & Bundesländer
-│   │   ├── db.py             # SQLite WAL, Idempotenz & Stornierungslogik
+│   │   ├── db.py             # SQLite WAL, Auto-Migration, Idempotenz & Stornierungslogik
 │   │   ├── parser.py         # HTML-Parser, decode_html() & GeoServer-Parser
 │   │   ├── classifier.py     # Objektart-Klassifizierer (6 Kategorien)
 │   │   ├── geocoder.py       # Nominatim-Client mit Rate-Limit & Cache
-│   │   ├── downloader.py     # Idempotenter Dokumenten-Downloader (Referer + Error-Guard)
 │   │   ├── runner.py         # Orchestrierung & Heartbeat-Writer
-│   │   └── main.py           # CLI (--once, --max-items, --states) & Daemon
-│   └── tests/                # 42 pytest-Tests inkl. test_runner.py & Regressionstests
+│   │   └── main.py           # CLI (--once, --max-items, --max-new, --states) & Daemon
+│   └── tests/                # 42 pytest-Tests inkl. Auto-Migration & Regressionstests
 ├── backend/
 │   ├── requirements.txt
 │   ├── app/
@@ -78,7 +76,6 @@ zvg-map-nrw/
 │   │   ├── routes/
 │   │   │   ├── health.py
 │   │   │   ├── listings.py
-│   │   │   ├── docs.py
 │   │   │   └── tiles.py
 │   │   └── main.py           # FastAPI App, Security-Header & Static-Serving
 │   └── tests/                # 12 pytest-Tests
@@ -104,19 +101,20 @@ zvg-map-nrw/
 
 ### Verifizierter `zvg-portal.de`-Datenfluss & Ressourcen-Footprint
 - **Suche:** `POST /index.php?button=Suchen&all=1` (mit `Referer: .../index.php?button=Termine+suchen`; Fallback auf paginiertes `button=Suchen`, max. 50 Seiten).
-- **Schonendes Delta-Scraping (ADR-011):** Liest `portal_updated_at`, `termin_raw`, `termin_iso` und `is_cancelled` direkt aus der Suchseite. Vergangene Termine (`SCRAPER_FUTURE_ONLY=true`) und unveränderte Objekte (`_is_entry_unchanged()`) lösen **0 Detail-GETs, 0 Dokument-Downloads und 0 Nominatim-Calls** aus. Pro Lauf werden maximal `SCRAPER_MAX_NEW_PER_RUN=50` neue/geänderte Detailseiten sequenziell mit `1,2 s` Delay + `0,4 s` Jitter, exponentiellem Backoff (HTTP `429`/`502`/`503`/`504`) und Circuit-Breaker (`5` Fehler) geladen.
-- **Detailseiten & Anhänge:** `Referer`-Header ist **verpflichtend** (sonst 5-Byte-Antwort `error` mit HTTP 200). `decode_html()` behandelt gemischtes Encoding (ISO-8859-1 im `<meta>`-Header, UTF-8 im Body) fehlerfrei. Siehe Details in [`DECISIONS.md`](DECISIONS.md) (ADR-007).
+- **Schonendes Delta-Scraping (ADR-011):** Liest `portal_updated_at`, `termin_raw`, `termin_iso` und `is_cancelled` direkt aus der Suchseite. Vergangene Termine (`SCRAPER_FUTURE_ONLY=true`) und unveränderte Objekte (`_is_entry_unchanged()`) lösen **0 Detail-GETs, 0 Dokument-Abrufe und 0 Nominatim-Calls** aus. Pro Lauf werden maximal `SCRAPER_MAX_NEW_PER_RUN=50` neue/geänderte Detailseiten sequenziell mit `1,2 s` Delay + `0,4 s` Jitter, exponentiellem Backoff (HTTP `429`/`502`/`503`/`504`) und Circuit-Breaker (`5` Fehler) geladen.
+- **Detailseiten:** `Referer`-Header ist **verpflichtend** (sonst 5-Byte-Antwort `error` mit HTTP 200). `decode_html()` behandelt gemischtes Encoding (ISO-8859-1 im `<meta>`-Header, UTF-8 im Body) fehlerfrei. Siehe Details in [`DECISIONS.md`](DECISIONS.md) (ADR-007).
+- **Keine lokalen Downloads (ADR-012):** Anhänge (PDFs/Fotos) werden **nicht** mehr heruntergeladen oder in `/data` gehostet — nur die direkten Hyperlinks + Größenlabels werden in SQLite gespeichert.
 - **Container-Ressourcen (gemessen auf Docker Compose):** `zvg-webapp` **58,5 MiB / 256 MiB** (`0,17 %` CPU), `zvg-scraper` **21,6 MiB / 256 MiB** (Idle/schlafend), zusammen **~80 MiB RAM**.
 
 ## 4. Datenbankschema & Lebenszyklus
 
-Das Schema liegt verbindlich in [`shared/schema.sql`](shared/schema.sql) im **SQLite WAL-Modus**, sodass paralleles Lesen durch `zvg-webapp` während eines laufenden Scrape-Vorgangs blockierungsfrei möglich ist.
+Das Schema liegt verbindlich in [`shared/schema.sql`](shared/schema.sql) im **SQLite WAL-Modus**, sodass paralleles Lesen durch `zvg-webapp` während eines laufenden Scrape-Vorgangs blockierungsfrei möglich ist. Bestehende ältere Datenbanken werden in `scraper/zvg_scraper/db.py` (`_migrate_legacy_schema()`) beim Start automatisch und idempotent migriert.
 
 ### Idempotenz & Dublettenfreiheit
 - **Primärschlüssel:** `listings.id = f"{land_abk}:{zvg_id}"` (z. B. `nw:169365`).
 - Bei erneutem Lauf werden vorhandene Einträge aktualisiert (`updated_at`, `last_seen_at`), neue eingefügt.
 - **Aufgehobene / entfernte Termine:** Nach einem **vollständigen** Lauf (`max_items == 0`) eines Bundeslandes werden alle zuvor `active`-markierten Einträge dieses Bundeslandes, die nicht mehr in den Suchergebnissen enthalten waren, auf `status = 'cancelled'` gesetzt (kein blindes Löschen). Bei Testläufen mit `max_items > 0` erfolgt keine Stornierung ungesehener Datensätze.
-- **Dokumente:** Eindeutiger Key `(listing_id, file_id)`. Bereits lokal gespeicherte Dateien unter `/data/docs/<safe_listing_id>/` (wobei `:` durch `_` ersetzt wird, z. B. `nw_169365`) werden nicht erneut heruntergeladen.
+- **Dokumente:** Eindeutiger Key `(listing_id, file_id)`. Gespeichert werden ausschließlich `external_url` (`https://www.zvg-portal.de/index.php?button=showAnhang...`), `original_filename`, `doc_type` und `size_label` (kein lokaler Datei-Download).
 - **Geocoding-Cache:** SHA-256-Hash der normalisierten Adresse in `geocode_cache`. Jede Adresse wird höchstens einmal bei Nominatim angefragt (striktes Rate-Limit ≥ 1,05 s/Request).
 
 ## 5. REST-API-Vertrag (`zvg-webapp`)
@@ -127,8 +125,7 @@ Liefert den Betriebsstatus von Webapp und Datenbank:
 {
   "status": "ok",
   "db_ready": true,
-  "listing_count": 96,
-  "docs_dir_exists": true
+  "listing_count": 60
 }
 ```
 
@@ -180,7 +177,7 @@ Antwort:
 ```
 
 ### `GET /api/listings/{listing_id}`
-Liefert sämtliche Felder des Objekts (`beschreibung`, `grundbuch`, `art_der_versteigerung`, `ort_der_versteigerung`, `hinweis`, `grenze_50_eur`, `grenze_70_eur`) sowie die Liste aller lokal gespeicherten Dokumente:
+Liefert sämtliche Felder des Objekts (`beschreibung`, `grundbuch`, `art_der_versteigerung`, `ort_der_versteigerung`, `hinweis`, `grenze_50_eur`, `grenze_70_eur`) sowie die Liste der externen Dokument-Hyperlinks:
 ```json
 {
   "documents": [
@@ -189,10 +186,8 @@ Liefert sämtliche Felder des Objekts (`beschreibung`, `grundbuch`, `art_der_ver
       "file_id": "381617",
       "doc_type": "bekanntmachung",
       "original_filename": "Amtliche_Bekanntmachung.pdf",
-      "local_filename": "381617_Amtliche_Bekanntmachung.pdf",
-      "mime_type": "application/pdf",
-      "size_bytes": 76144,
-      "url": "/api/docs/nw_169365/381617_Amtliche_Bekanntmachung.pdf"
+      "size_label": "74.36 kB",
+      "url": "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381617&zvg_id=169365"
     }
   ]
 }
@@ -205,17 +200,14 @@ Liefert dynamische Filteroptionen inkl. Zählern:
 - `status_counts`: `{ "active": 90, "cancelled": 6, "all": 96 }`
 - `value_range`: `{ "min": 15000.0, "max": 2500000.0 }`
 - `date_range`: `{ "min": "2027-01-06", "max": "2027-06-30" }`
-- `last_scrape_run`: Objekt mit Zeitstempel und Statistiken des letzten Laufs (oder `null`).
-
-### `GET /api/docs/{listing_dir}/{filename}`
-Liefert lokal gespeicherte PDFs/Bilder (`Content-Disposition: inline`). Strikt gegen Path Traversal (`..`, absolute Pfade, Symlinks außerhalb `DOCS_DIR`) abgesichert.
+- `last_scrape_run`: Objekt mit Zeitstempel und Statistiken des letzten Laufs (`docs_indexed` statt `docs_downloaded`, oder `null`).
 
 ### `GET /api/tiles/{z}/{x}/{y}.png`
 DSGVO-konformer OpenStreetMap-Tile-Proxy:
 - Validiert `0 <= z <= 19` und `0 <= x, y < 2^z`.
 - Disk-Cache unter `/data/tiles/{z}/{x}/{y}.png` mit TTL (`TILE_CACHE_TTL_DAYS`, Standard: 30 Tage) und atomarem Schreiben (`.tmp` → `os.replace`).
 - Sendet bei Cache-Miss eine serverseitige Anfrage mit korrektem OSM-`User-Agent` ohne Weiterleitung von Nutzer-IP oder Browser-Headern.
-- Antwort-Header: `X-Tile-Cache: HIT|MISS`, `Cache-Control: public, max-age=86400`.
+- Antwort-Header: `X-Tile-Cache: HIT|MISS|STALE`, `Cache-Control: public, max-age=86400`.
 
 ## 6. Erweiterbarkeit auf weitere Bundesländer
 
