@@ -31,9 +31,11 @@ In **Dockge** erscheint der Stack automatisch unter `zvg-map-nrw`, sofern `/opt/
 Beide Container laufen aus Sicherheitsgründen als Non-Root-User (`1000:1000`). Falls dein Host-Benutzer eine andere UID hat, vor dem ersten Start die Verzeichnisse anlegen und zuweisen:
 
 ```bash
-mkdir -p data/docs data/tiles
+mkdir -p data/tiles
 chown -R 1000:1000 data
 ```
+
+*(Dokumente/PDFs/Fotos werden nicht lokal heruntergeladen, sondern ausschließlich als externe Links zu `zvg-portal.de` gespeichert.)*
 
 ### 3. `.env` konfigurieren
 

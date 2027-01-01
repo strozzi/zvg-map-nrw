@@ -8,15 +8,15 @@
 - **Funktion:** Ressourcenschonende, **DSGVO-konforme** Webapplikation zur Karten- und Listendarstellung öffentlicher Zwangsversteigerungstermine in Nordrhein-Westfalen (modular erweiterbar auf alle 16 Bundesländer über `SCRAPER_STATES`).
 - **Ziel-Hardware:** HP t640 Thin Client (24/7-Betrieb via **Dockge** / Docker Compose).
 - **Laufzeitmodell:** Zwei strikt getrennte Container (Non-Root UID/GID `1000`):
-  - `zvg-scraper`: Python-3.12-Intervall-Daemon (`httpx` + `BeautifulSoup`/`lxml`, **kein** Headless-Browser), schreibt in `/data/sqlite.db` (WAL) und `/data/docs/`.
-  - `zvg-webapp`: FastAPI (`uvicorn --workers 1`), liest `/data/sqlite.db` strikt **Read-Only** (`mode=ro`) und `/data/docs/` lesend, liefert das statische Frontend aus und stellt den DSGVO-OSM-Tile-Proxy (`/api/tiles/{z}/{x}/{y}.png`) mit Disk-Cache in `/data/tiles/` bereit.
+  - `zvg-scraper`: Python-3.12-Intervall-Daemon (`httpx` + `BeautifulSoup`/`lxml`, **kein** Headless-Browser), schreibt in `/data/sqlite.db` (WAL) — **keine** lokalen Dokument-Downloads.
+  - `zvg-webapp`: FastAPI (`uvicorn --workers 1`), liest `/data/sqlite.db` strikt **Read-Only** (`mode=ro`), liefert das statische Frontend aus und stellt den DSGVO-OSM-Tile-Proxy (`/api/tiles/{z}/{x}/{y}.png`) mit Disk-Cache in `/data/tiles/` bereit.
 
 ### Pflichtdokumente im Root
 | Datei | Inhalt |
 | :--- | :--- |
 | [`AGENTS.md`](AGENTS.md) | Dieser Einstiegspunkt (Dateikarte, CLI-Befehle, Env-Variablen, harte Regeln) |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Systemarchitektur, Datenfluss, SQLite-Schema & vollständiger REST-API-Vertrag |
-| [`DECISIONS.md`](DECISIONS.md) | ADR-Log (ADR-001 bis ADR-010) inkl. aller `zvg-portal.de`-Eigenheiten |
+| [`DECISIONS.md`](DECISIONS.md) | ADR-Log (ADR-001 bis ADR-012) inkl. aller `zvg-portal.de`-Eigenheiten |
 | [`RUNBOOK.md`](RUNBOOK.md) | Dockge-Deployment/-Updates auf HP t640, Troubleshooting & Bundesland-Erweiterung |
 | [`HANDOVER.md`](HANDOVER.md) | Abschluss-Status, Verifizierungsergebnisse & verlinkte `next-phase`-Issues |
 
@@ -45,19 +45,17 @@
 │   │   ├── __init__.py
 │   │   ├── config.py                   # ScraperConfig.from_env(), Default-Werte & SCHEMA_PATH-Suche
 │   │   ├── classifier.py               # Objektart-Klassifizierer (6 Kategorien)
-│   │   ├── parser.py                   # zvg-portal.de HTML-Parser, decode_html(), GeoServer-Parser
-│   │   ├── db.py                       # SQLite WAL, Upsert ohne Geocode-Verlust, Cancellation, Cache
+│   │   ├── parser.py                   # zvg-portal.de HTML-Parser, decode_html(), GeoServer- & Anhang-Link-Parser
+│   │   ├── db.py                       # SQLite WAL, Auto-Migration, Upsert, Delta-Fingerprints, Cancellation, Cache
 │   │   ├── geocoder.py                 # Nominatim-Client (≥1,05 s Rate-Limit, SHA-256-Cache, Fallback)
-│   │   ├── downloader.py               # Idempotenter, atomarer Anhang-Downloader (mit Referer & Error-Guard)
-│   │   ├── runner.py                   # run_scrape()-Orchestrierung & Heartbeat-Writer
-│   │   └── main.py                     # CLI (--once, --max-items, --states, --log-level) & Daemon
+│   │   ├── runner.py                   # run_scrape()-Orchestrierung (Delta, Backoff, Circuit-Breaker, Heartbeat)
+│   │   └── main.py                     # CLI (--once, --max-items, --max-new, --states, --log-level) & Daemon
 │   └── tests/
 │       ├── test_classifier.py          # Klassifizierer-Tests (25 Fälle)
-│       ├── test_db.py                  # Idempotenz-, Cancellation- & Cache-Tests
-│       ├── test_downloader.py          # Sanitization, Atomizität, Idempotenz, Referer & b"error"-Test
+│       ├── test_db.py                  # Idempotenz-, Cancellation-, Cache- & Auto-Migration-Tests
 │       ├── test_geocoder.py            # Rate-Limit-, Cache-Hit- & PLZ/Ort-Fallback-Tests
-│       ├── test_parser.py              # UTF-8/CP1252/Mixed-Encoding, Pagination, GeoServer, Anhänge
-│       └── test_runner.py              # Full-Run vs. Partial-Run Cancellation & Referer-Assertions
+│       ├── test_parser.py              # UTF-8/CP1252/Mixed-Encoding, Delta-Metadaten, GeoServer, Anhänge
+│       └── test_runner.py              # Full-/Delta-/Cap-Tests, 0-Download- & 429-Circuit-Breaker-Tests
 ├── backend/
 │   ├── __init__.py
 │   ├── requirements.txt                # FastAPI, uvicorn, httpx, pydantic, pytest
@@ -65,18 +63,17 @@
 │   │   ├── __init__.py
 │   │   ├── config.py                   # Settings / load_settings() mit allen Defaults
 │   │   ├── schemas.py                  # Pydantic-Response-Modelle
-│   │   ├── db.py                       # Read-Only SQLite (mode=ro), Filter, 50/70-%-Grenzen
+│   │   ├── db.py                       # Read-Only SQLite (mode=ro), Filter, 50/70-%-Grenzen, ext. Doc-Links
 │   │   ├── tile_proxy.py               # OSM-Tile-Proxy (Validierung, TTL, atomares Write, STALE-Fallback)
 │   │   ├── main.py                     # FastAPI-App, Privacy-/Security-Header & SPA-Fallback
 │   │   └── routes/
 │   │       ├── __init__.py
 │   │       ├── health.py               # GET /api/health
 │   │       ├── listings.py             # GET /api/listings, /api/listings/{id}, /api/filters
-│   │       ├── docs.py                 # GET /api/docs/{listing_dir}/{filename} (Traversal-Schutz)
 │   │       └── tiles.py                # GET /api/tiles/{z}/{x}/{y}.png (X-Tile-Cache: HIT|MISS|STALE)
 │   └── tests/
 │       ├── __init__.py
-│       ├── test_api.py                 # Read-Only, fehlende DB, Filter, 50/70%, Traversal/Symlink, SPA
+│       ├── test_api.py                 # Read-Only, fehlende DB, Filter, 50/70%, ext. URLs, /api/docs 404, SPA
 │       └── test_tiles.py               # Koordinaten, MISS->HIT, kein Header-Leak, STALE-Fallback
 ├── frontend/
 │   ├── package.json                    # Scripts: dev, build (tsc --noEmit && vite build), preview
@@ -122,7 +119,7 @@
 python3 -m venv .venv
 .venv/bin/pip install -r scraper/requirements.txt -r backend/requirements.txt
 
-# Alle Unit- & Integrationstests ausführen (Erwartung: 57 passed)
+# Alle Unit- & Integrationstests ausführen (Erwartung: 54 passed)
 .venv/bin/pytest -v scraper/tests backend/tests
 
 # Einzelne Test-Suites
@@ -203,7 +200,6 @@ Jede Laufzeitkonstante ist dokumentiert — keine undokumentierten Magic Values.
 | Variable | Default | Beschreibung |
 | :--- | :--- | :--- |
 | `DB_PATH` | `<DATA_DIR>/sqlite.db` | Pfad zur SQLite-Datenbank |
-| `DOCS_DIR` | `<DATA_DIR>/docs` | Zielverzeichnis für heruntergeladene Anhänge |
 | `SCHEMA_PATH` | Auto-Suche (`shared/schema.sql`, `/app/shared/schema.sql`) | Expliziter Pfad zu `schema.sql` |
 | `SCRAPER_STATES` | `nw` | Kommagetrennte `zvg-portal.de`-Länderkürzel (dedupliziert, lowercase) |
 | `SCRAPER_INTERVAL_HOURS` | `24` (min. `0.01`) | Schlafintervall im Daemon-Modus |
@@ -225,7 +221,6 @@ Jede Laufzeitkonstante ist dokumentiert — keine undokumentierten Magic Values.
 | Variable | Default | Beschreibung |
 | :--- | :--- | :--- |
 | `DB_PATH` | `<DATA_DIR>/sqlite.db` | Read-Only SQLite-Pfad (`mode=ro`) |
-| `DOCS_DIR` | `<DATA_DIR>/docs` | Basisverzeichnis für `/api/docs/...` |
 | `TILES_DIR` | `<DATA_DIR>/tiles` | Disk-Cache für OSM-Kartenkacheln |
 | `STATIC_DIR` | `/app/static` | Verzeichnis des gebauten Frontends |
 | `OSM_TILE_URL_TEMPLATE` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Upstream-Tile-Server-URL |

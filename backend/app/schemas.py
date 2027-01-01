@@ -9,7 +9,6 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     db_ready: bool
     listing_count: int
-    docs_dir_exists: bool
 
 
 class ListingSummary(BaseModel):
@@ -50,9 +49,7 @@ class DocumentOut(BaseModel):
     file_id: str
     doc_type: str
     original_filename: str
-    local_filename: str
-    mime_type: str | None = None
-    size_bytes: int | None = None
+    size_label: str | None = None
     url: str
 
 
@@ -107,7 +104,7 @@ class ScrapeRunOut(BaseModel):
     items_inserted: int
     items_updated: int
     items_cancelled: int
-    docs_downloaded: int
+    docs_indexed: int
     geocoded_ok: int
     status: str
     error_message: str | None = None

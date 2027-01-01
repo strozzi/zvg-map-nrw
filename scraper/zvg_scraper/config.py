@@ -65,7 +65,6 @@ class ScraperConfig:
 
     data_dir: Path = field(default_factory=lambda: Path("/data"))
     db_path: Path = field(default_factory=lambda: Path("/data/sqlite.db"))
-    docs_dir: Path = field(default_factory=lambda: Path("/data/docs"))
     schema_path: Path = field(default_factory=find_schema_path)
     states: list[str] = field(default_factory=lambda: ["nw"])
     interval_hours: float = 24.0
@@ -92,7 +91,6 @@ class ScraperConfig:
         """Build configuration from environment variables with safe defaults."""
         data_dir = Path(os.getenv("DATA_DIR", "/data"))
         db_path = Path(os.getenv("DB_PATH", str(data_dir / "sqlite.db")))
-        docs_dir = Path(os.getenv("DOCS_DIR", str(data_dir / "docs")))
         schema_path = find_schema_path(os.getenv("SCHEMA_PATH"))
         states = parse_states(os.getenv("SCRAPER_STATES", "nw"))
         interval_hours = max(0.01, float(os.getenv("SCRAPER_INTERVAL_HOURS", "24")))
@@ -117,7 +115,6 @@ class ScraperConfig:
         return cls(
             data_dir=data_dir,
             db_path=db_path,
-            docs_dir=docs_dir,
             schema_path=schema_path,
             states=states,
             interval_hours=interval_hours,

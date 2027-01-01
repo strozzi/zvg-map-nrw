@@ -1,14 +1,16 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
   BookOpen,
   Calendar,
-  Download,
+  Check,
+  Copy,
   ExternalLink,
   FileText,
   Gavel,
   Image as ImageIcon,
+  Info,
   Loader2,
   MapPin,
   Scale,
@@ -17,14 +19,14 @@ import {
 import type { DocumentItem, ListingDetail, ListingSummary } from '../types';
 import {
   formatEur,
-  formatFileSize,
   formatTermin,
   getCategoryMeta,
   getDocTypeLabel,
   isSafeExternalUrl,
-  isSafeLocalDocUrl,
 } from '../utils/format';
 import { CategoryIcon } from './CategoryIcon';
+
+const ZVG_SEARCH_URL = 'https://www.zvg-portal.de/index.php?button=Termine+suchen';
 
 interface DetailDrawerProps {
   listingId: string | null;
@@ -43,6 +45,12 @@ export function DetailDrawer({
   error,
   onClose,
 }: DetailDrawerProps) {
+  const [copiedAz, setCopiedAz] = useState(false);
+
+  useEffect(() => {
+    setCopiedAz(false);
+  }, [listingId]);
+
   useEffect(() => {
     if (!listingId) return;
     function handleKeyDown(event: KeyboardEvent) {
@@ -58,17 +66,23 @@ export function DetailDrawer({
   const meta = getCategoryMeta(item?.objektart_kategorie);
   const isCancelled = item?.status === 'cancelled';
 
+  // All documents & photos are passive external links — NEVER auto-loaded via <img>
   const documents: DocumentItem[] = (detail?.documents ?? []).filter((doc) =>
-    isSafeLocalDocUrl(doc.url),
+    isSafeExternalUrl(doc.url),
   );
-  const photoDocs = documents.filter(
-    (doc) =>
-      doc.doc_type === 'foto' ||
-      (doc.mime_type && doc.mime_type.startsWith('image/')),
-  );
-  const fileDocs = documents.filter((doc) => !photoDocs.includes(doc));
 
   const sourceUrlSafe = isSafeExternalUrl(item?.source_url);
+
+  async function handleCopyAktenzeichen() {
+    if (!item?.aktenzeichen) return;
+    try {
+      await navigator.clipboard.writeText(item.aktenzeichen);
+      setCopiedAz(true);
+      window.setTimeout(() => setCopiedAz(false), 1800);
+    } catch {
+      // Clipboard API may be unavailable on non-HTTPS LAN origins
+    }
+  }
 
   const addressDisplay =
     detail?.adresse ||
@@ -276,89 +290,107 @@ export function DetailDrawer({
             </section>
           )}
 
-          {/* Photos (locally served from /api/docs/...) */}
-          {photoDocs.length > 0 && (
-            <section aria-label="Lokale Objektfotos">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2.5 flex items-center gap-1.5">
-                <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                Fotos ({photoDocs.length})
-              </h3>
-              <div className="grid grid-cols-2 gap-2.5">
-                {photoDocs.map((photo) => (
-                  <a
-                    key={photo.id}
-                    href={photo.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group block rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-indigo-400 transition"
-                  >
-                    <img
-                      src={photo.url}
-                      alt={photo.original_filename || 'Objektfoto'}
-                      loading="lazy"
-                      className="w-full h-36 object-cover group-hover:scale-[1.02] transition-transform"
-                    />
-                    <div className="px-2.5 py-1.5 bg-white text-[11px] text-slate-600 truncate flex items-center justify-between gap-2">
-                      <span className="truncate">{photo.original_filename}</span>
-                      {photo.size_bytes !== null && (
-                        <span className="text-slate-400 shrink-0 tabular-nums">
-                          {formatFileSize(photo.size_bytes)}
-                        </span>
-                      )}
-                    </div>
-                  </a>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Local Documents (PDFs etc.) */}
-          <section aria-label="Lokale Dokumente">
+          {/* External Materials on zvg-portal.de (passive links only — zero external auto-loads) */}
+          <section aria-label="Materialien auf zvg-portal.de">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2.5 flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-              Lokale Dokumente ({fileDocs.length})
+              Materialien auf zvg-portal.de ({documents.length})
             </h3>
             {isLoading && !detail ? (
-              <p className="text-xs text-slate-500">Dokumente werden geladen…</p>
-            ) : fileDocs.length === 0 ? (
+              <p className="text-xs text-slate-500">Dokumentenlinks werden geladen…</p>
+            ) : documents.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-xs text-slate-500 text-center">
-                Für dieses Objekt liegen derzeit keine lokal gespeicherten PDF-Dokumente vor.
+                Für dieses Objekt wurden keine Anhänge auf zvg-portal.de verlinkt.
               </div>
             ) : (
               <ul className="space-y-2">
-                {fileDocs.map((doc) => (
-                  <li key={doc.id}>
-                    <a
-                      href={doc.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 transition group"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-lg bg-red-50 text-red-600 border border-red-100 flex items-center justify-center shrink-0">
-                          <FileText className="w-4 h-4" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-slate-900 truncate group-hover:text-indigo-700">
-                            {getDocTypeLabel(doc.doc_type)}
-                          </p>
-                          <p className="text-xs text-slate-500 truncate">
-                            {doc.original_filename}
-                            {doc.size_bytes !== null && (
-                              <span> · {formatFileSize(doc.size_bytes)}</span>
+                {documents.map((doc) => {
+                  const isPhoto = doc.doc_type === 'foto';
+                  return (
+                    <li key={doc.id}>
+                      <a
+                        href={doc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 transition group"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+                              isPhoto
+                                ? 'bg-sky-50 text-sky-600 border-sky-100'
+                                : 'bg-red-50 text-red-600 border-red-100'
+                            }`}
+                          >
+                            {isPhoto ? (
+                              <ImageIcon className="w-4 h-4" aria-hidden="true" />
+                            ) : (
+                              <FileText className="w-4 h-4" aria-hidden="true" />
                             )}
-                          </p>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900 truncate group-hover:text-indigo-700 flex items-center gap-1.5">
+                              <span>{getDocTypeLabel(doc.doc_type)}</span>
+                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                                extern
+                              </span>
+                            </p>
+                            <p className="text-xs text-slate-500 truncate">
+                              {doc.original_filename}
+                              {doc.size_label && <span> · {doc.size_label}</span>}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <Download
-                        className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 shrink-0"
-                        aria-hidden="true"
-                      />
-                    </a>
-                  </li>
-                ))}
+                        <ExternalLink
+                          className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 shrink-0"
+                          aria-hidden="true"
+                        />
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             )}
+
+            {/* Helpful note about zvg-portal.de Referer protection */}
+            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600 flex items-start gap-2 leading-relaxed">
+              <Info className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0 space-y-1.5">
+                <p>
+                  Dokumente werden nicht lokal gespeichert, sondern direkt auf{' '}
+                  <strong>zvg-portal.de</strong> geöffnet. Falls das Portal wegen seiner
+                  Referer-Prüfung <code>error</code> anzeigt, öffne bitte die{' '}
+                  <a
+                    href={ZVG_SEARCH_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline text-indigo-700 hover:text-indigo-900"
+                  >
+                    Portal-Suche
+                  </a>{' '}
+                  und suche nach dem Aktenzeichen:
+                </p>
+                {item?.aktenzeichen && (
+                  <button
+                    type="button"
+                    onClick={handleCopyAktenzeichen}
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:border-indigo-400 hover:text-indigo-700 transition font-mono text-[11px]"
+                  >
+                    {copiedAz ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
+                        <span>Kopiert</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" aria-hidden="true" />
+                        <span>{item.aktenzeichen}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
           </section>
         </div>
 

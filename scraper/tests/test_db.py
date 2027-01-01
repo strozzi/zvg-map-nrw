@@ -123,11 +123,16 @@ def test_documents_geocode_cache_and_scrape_runs(tmp_path: Path) -> None:
             file_id="555",
             doc_type="bekanntmachung",
             original_filename="test.pdf",
-            local_filename="555_test.pdf",
-            mime_type="application/pdf",
-            size_bytes=1234,
+            external_url="https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=555&zvg_id=100",
+            size_label="74.36 kB",
         )
         assert has_document(conn, "nw:100", "555")
+        doc_row = conn.execute(
+            "SELECT external_url, size_label FROM documents WHERE listing_id = ? AND file_id = ?",
+            ("nw:100", "555"),
+        ).fetchone()
+        assert doc_row["external_url"].startswith("https://www.zvg-portal.de/")
+        assert doc_row["size_label"] == "74.36 kB"
 
         set_geocode_cache(
             conn,
@@ -152,7 +157,7 @@ def test_documents_geocode_cache_and_scrape_runs(tmp_path: Path) -> None:
             items_inserted=8,
             items_updated=2,
             items_cancelled=1,
-            docs_downloaded=5,
+            docs_indexed=5,
             geocoded_ok=7,
         )
         run = conn.execute("SELECT * FROM scrape_runs WHERE id = ?", (run_id,)).fetchone()
@@ -162,8 +167,80 @@ def test_documents_geocode_cache_and_scrape_runs(tmp_path: Path) -> None:
         assert run["items_inserted"] == 8
         assert run["items_updated"] == 2
         assert run["items_cancelled"] == 1
-        assert run["docs_downloaded"] == 5
+        assert run["docs_indexed"] == 5
         assert run["geocoded_ok"] == 7
         assert run["finished_at"] is not None
     finally:
         conn.close()
+
+
+def test_legacy_schema_auto_migration(tmp_path: Path) -> None:
+    import sqlite3
+
+    db_path = tmp_path / "legacy.db"
+    raw = sqlite3.connect(str(db_path))
+    raw.executescript(
+        """
+        CREATE TABLE listings (
+            id TEXT PRIMARY KEY,
+            zvg_id TEXT NOT NULL,
+            land_abk TEXT NOT NULL,
+            amtsgericht TEXT NOT NULL,
+            aktenzeichen TEXT NOT NULL,
+            objektart_kategorie TEXT NOT NULL DEFAULT 'sonstiges',
+            verkehrswert_eur REAL,
+            termin_iso TEXT,
+            status TEXT NOT NULL DEFAULT 'active',
+            lat REAL,
+            lon REAL,
+            source_url TEXT NOT NULL,
+            first_seen_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            last_seen_at TEXT NOT NULL
+        );
+        INSERT INTO listings (id, zvg_id, land_abk, amtsgericht, aktenzeichen, source_url, first_seen_at, updated_at, last_seen_at)
+        VALUES ('nw:169365', '169365', 'nw', 'Viersen', '22 K 18/24', 'https://www.zvg-portal.de/index.php?button=showZvg&zvg_id=169365&land_abk=nw', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z');
+        CREATE TABLE documents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            listing_id TEXT NOT NULL,
+            file_id TEXT NOT NULL,
+            doc_type TEXT NOT NULL DEFAULT 'sonstiges',
+            original_filename TEXT NOT NULL,
+            local_filename TEXT NOT NULL,
+            mime_type TEXT,
+            size_bytes INTEGER,
+            downloaded_at TEXT NOT NULL,
+            UNIQUE(listing_id, file_id)
+        );
+        INSERT INTO documents (listing_id, file_id, doc_type, original_filename, local_filename, mime_type, size_bytes, downloaded_at)
+        VALUES ('nw:169365', '381617', 'bekanntmachung', 'Bekanntmachung.pdf', '381617_Bekanntmachung.pdf', 'application/pdf', 76144, '2027-01-01T00:00:00Z');
+        CREATE TABLE scrape_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            started_at TEXT NOT NULL,
+            finished_at TEXT,
+            states TEXT NOT NULL,
+            items_found INTEGER NOT NULL DEFAULT 0,
+            items_inserted INTEGER NOT NULL DEFAULT 0,
+            items_updated INTEGER NOT NULL DEFAULT 0,
+            items_cancelled INTEGER NOT NULL DEFAULT 0,
+            docs_downloaded INTEGER NOT NULL DEFAULT 0,
+            geocoded_ok INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'running',
+            error_message TEXT
+        );
+        INSERT INTO scrape_runs (started_at, states, docs_downloaded, status) VALUES ('2027-01-01T00:00:00Z', 'nw', 3, 'completed');
+        """
+    )
+    raw.commit()
+    raw.close()
+
+    conn = connect_db(db_path)
+    try:
+        doc = conn.execute("SELECT * FROM documents WHERE listing_id = 'nw:169365'").fetchone()
+        assert doc["external_url"] == "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381617&zvg_id=169365"
+        assert doc["size_label"] == "74.36 kB"
+        run = conn.execute("SELECT docs_indexed FROM scrape_runs").fetchone()
+        assert run["docs_indexed"] == 3
+    finally:
+        conn.close()
+

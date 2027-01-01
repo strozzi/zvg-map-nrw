@@ -237,7 +237,7 @@ def test_parse_detail_page_active_with_geoserver_and_whitespace_links() -> None:
     by_file_id = {doc.file_id: doc for doc in listing.documents}
     assert by_file_id["381617"].doc_type == "bekanntmachung"
     assert by_file_id["381617"].original_filename == "Amtliche_Bekanntmachung.pdf"
-    assert not by_file_id["381617"].download_url.endswith(" ")
+    assert not by_file_id["381617"].external_url.endswith(" ")
     assert by_file_id["381618"].doc_type == "gutachten"
     # Continuation row with empty left label inherits "Gutachten"
     assert by_file_id["381619"].doc_type == "gutachten"

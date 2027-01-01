@@ -19,4 +19,4 @@ def _get_settings(request: Request) -> Settings:
 def health_check(request: Request) -> HealthResponse:
     """Return service health, database readiness, listing count, and docs directory status."""
     settings = _get_settings(request)
-    return HealthResponse(**get_health_status(settings.db_path, settings.docs_dir))
+    return HealthResponse(**get_health_status(settings.db_path))

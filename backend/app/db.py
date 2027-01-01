@@ -72,11 +72,6 @@ def compute_limits(verkehrswert_eur: float | None) -> tuple[float | None, float 
     return (round(verkehrswert_eur * 0.5, 2), round(verkehrswert_eur * 0.7, 2))
 
 
-def safe_listing_dir(listing_id: str) -> str:
-    """Convert a listing ID (e.g. 'nw:169365') to its safe directory name ('nw_169365')."""
-    return listing_id.replace(":", "_")
-
-
 @contextmanager
 def open_readonly_db(db_path: Path) -> Iterator[sqlite3.Connection | None]:
     """Open the SQLite database strictly in read-only mode.
@@ -132,9 +127,8 @@ def _row_to_summary(row: sqlite3.Row) -> ListingSummary:
     )
 
 
-def get_health_status(db_path: Path, docs_dir: Path) -> dict[str, object]:
-    """Check database readiness, listing count, and docs directory existence."""
-    docs_dir_exists = docs_dir.is_dir()
+def get_health_status(db_path: Path) -> dict[str, object]:
+    """Check database readiness and listing count."""
     try:
         with open_readonly_db(db_path) as conn:
             if conn is None:
@@ -142,21 +136,18 @@ def get_health_status(db_path: Path, docs_dir: Path) -> dict[str, object]:
                     "status": "ok",
                     "db_ready": False,
                     "listing_count": 0,
-                    "docs_dir_exists": docs_dir_exists,
                 }
             row = conn.execute("SELECT COUNT(*) AS cnt FROM listings").fetchone()
             return {
                 "status": "ok",
                 "db_ready": True,
                 "listing_count": int(row["cnt"]) if row else 0,
-                "docs_dir_exists": docs_dir_exists,
             }
     except sqlite3.DatabaseError:
         return {
             "status": "ok",
             "db_ready": False,
             "listing_count": 0,
-            "docs_dir_exists": docs_dir_exists,
         }
 
 
@@ -262,7 +253,7 @@ def query_listings(
 
 
 def get_listing_detail(db_path: Path, listing_id: str) -> ListingDetail | None:
-    """Fetch a single listing with full metadata and its locally stored documents."""
+    """Fetch a single listing with full metadata and its external zvg-portal.de document links."""
     sql = f"{_LISTING_WITH_DOCS_SQL} WHERE l.id = ?"
     try:
         with open_readonly_db(db_path) as conn:
@@ -271,33 +262,60 @@ def get_listing_detail(db_path: Path, listing_id: str) -> ListingDetail | None:
             row = conn.execute(sql, (listing_id,)).fetchone()
             if row is None:
                 return None
-            doc_rows = conn.execute(
-                """
-                SELECT id, file_id, doc_type, original_filename, local_filename, mime_type, size_bytes
-                FROM documents
-                WHERE listing_id = ?
-                ORDER BY doc_type ASC, id ASC
-                """,
-                (listing_id,),
-            ).fetchall()
+            doc_cols = {
+                str(r["name"])
+                for r in conn.execute("PRAGMA table_info(documents)").fetchall()
+            }
+            if "external_url" in doc_cols:
+                doc_rows = conn.execute(
+                    """
+                    SELECT id, file_id, doc_type, original_filename, external_url, size_label
+                    FROM documents
+                    WHERE listing_id = ?
+                    ORDER BY doc_type ASC, id ASC
+                    """,
+                    (listing_id,),
+                ).fetchall()
+                documents = [
+                    DocumentOut(
+                        id=int(doc["id"]),
+                        file_id=doc["file_id"],
+                        doc_type=doc["doc_type"],
+                        original_filename=doc["original_filename"],
+                        size_label=doc["size_label"],
+                        url=doc["external_url"],
+                    )
+                    for doc in doc_rows
+                ]
+            else:
+                doc_rows = conn.execute(
+                    """
+                    SELECT id, file_id, doc_type, original_filename
+                    FROM documents
+                    WHERE listing_id = ?
+                    ORDER BY doc_type ASC, id ASC
+                    """,
+                    (listing_id,),
+                ).fetchall()
+                documents = [
+                    DocumentOut(
+                        id=int(doc["id"]),
+                        file_id=doc["file_id"],
+                        doc_type=doc["doc_type"],
+                        original_filename=doc["original_filename"],
+                        size_label=None,
+                        url=(
+                            f"https://www.zvg-portal.de/index.php"
+                            f"?button=showAnhang&land_abk={row['land_abk']}"
+                            f"&file_id={doc['file_id']}&zvg_id={row['zvg_id']}"
+                        ),
+                    )
+                    for doc in doc_rows
+                ]
     except sqlite3.OperationalError:
         return None
 
     summary = _row_to_summary(row)
-    listing_dir = safe_listing_dir(listing_id)
-    documents = [
-        DocumentOut(
-            id=int(doc["id"]),
-            file_id=doc["file_id"],
-            doc_type=doc["doc_type"],
-            original_filename=doc["original_filename"],
-            local_filename=doc["local_filename"],
-            mime_type=doc["mime_type"],
-            size_bytes=doc["size_bytes"],
-            url=f"/api/docs/{listing_dir}/{quote(doc['local_filename'], safe='')}",
-        )
-        for doc in doc_rows
-    ]
 
     return ListingDetail(
         **summary.model_dump(),
@@ -373,11 +391,16 @@ def get_filters(db_path: Path) -> FiltersResponse:
             ).fetchone()
 
             try:
+                run_cols = {
+                    str(r["name"])
+                    for r in conn.execute("PRAGMA table_info(scrape_runs)").fetchall()
+                }
+                docs_col = "docs_indexed" if "docs_indexed" in run_cols else "docs_downloaded"
                 run_row = conn.execute(
-                    """
+                    f"""
                     SELECT id, started_at, finished_at, states, items_found, items_inserted,
-                           items_updated, items_cancelled, docs_downloaded, geocoded_ok,
-                           status, error_message
+                           items_updated, items_cancelled, {docs_col} AS docs_indexed,
+                           geocoded_ok, status, error_message
                     FROM scrape_runs
                     ORDER BY id DESC
                     LIMIT 1
@@ -420,7 +443,7 @@ def get_filters(db_path: Path) -> FiltersResponse:
             items_inserted=int(run_row["items_inserted"]),
             items_updated=int(run_row["items_updated"]),
             items_cancelled=int(run_row["items_cancelled"]),
-            docs_downloaded=int(run_row["docs_downloaded"]),
+            docs_indexed=int(run_row["docs_indexed"]),
             geocoded_ok=int(run_row["geocoded_ok"]),
             status=run_row["status"],
             error_message=run_row["error_message"],

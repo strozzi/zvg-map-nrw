@@ -41,9 +41,10 @@ Betriebshandbuch für den **HP t640 Thin Client** mit **Dockge** sowie Anleitung
      Falls `8095` ebenfalls belegt ist, einfach `WEBAPP_PORT=<freier-port>` in `.env` setzen (Container-intern bleibt Port `8080`).
 3. **Datenverzeichnis für Non-Root-Container (UID 1000) vorbereiten:**
    ```bash
-   mkdir -p data/docs data/tiles
+   mkdir -p data/tiles
    sudo chown -R 1000:1000 data
    ```
+   *(Hinweis: Dokumente/Fotos werden seit ADR-012 nicht mehr lokal gespeichert; beim Update von einer älteren Version migriert `zvg-scraper` die `sqlite.db` automatisch und alte Dateien können optional mit `docker compose run --rm zvg-scraper rm -rf /data/docs` entfernt werden.)*
 4. **In Dockge starten:**
    - Dockge UI öffnen → Stack `zvg-map-nrw` auswählen (ggf. *Scan Stacks Folder*).
    - **Start** / **Deploy** klicken (baut beide Images lokal und startet `zvg-webapp` + `zvg-scraper`).
@@ -109,7 +110,7 @@ rm -rf data/tiles/*
 | Symptom | Ursache | Lösung |
 | :--- | :--- | :--- |
 | **`No table#anzeige found`** für jede Anzeige | `zvg-portal.de` liefert ohne `Referer` 5-Byte-Body `error` **oder** HTML-Struktur wurde geändert | 1) Prüfen, ob `runner.py` `detail_headers = {"Referer": ...}` sendet. 2) Test-Request mit `curl -H "Referer: https://www.zvg-portal.de/index.php?button=Suchen" "https://www.zvg-portal.de/index.php?button=showZvg&zvg_id=<id>&land_abk=nw"`. 3) Bei HTML-Änderung Selektoren in `scraper/zvg_scraper/parser.py` anpassen + Test-Fixture in `scraper/tests/test_parser.py` ergänzen. |
-| **Anhänge werden übersprungen (`Skipping invalid/error attachment`)** | Fehlender `Referer` auf `showAnhang` oder temporärer Portal-Fehler | `downloader.py` prüft und verwirft `b"error"`. Sicherstellen, dass `referer=entry.source_url` übergeben wird und Test mit `curl -H "Referer: ..."` durchführen. |
+| **Direktlink zu `showAnhang` / `showZvg` zeigt `error` im Browser** | `zvg-portal.de` prüft den `Referer`-Header (bei externer Herkunft liefert das Portal `error`) | Erwartetes Portal-Verhalten (kein Bug im Scraper). In der Detailansicht den Link `Termine suchen` nutzen und das per Klick kopierte `Aktenzeichen` dort einfügen. |
 | **Umlaute als `Ã¼`, `Ã¶`, `ÃŸ` (Mojibake)** | Gemischtes Encoding (ISO-8859-1 im `<meta>`, UTF-8 im Body) | `decode_html()` in `scraper/zvg_scraper/parser.py` prüfen (`_MOJIBAKE_MARKERS`). Nach Fix einen erneuten Lauf starten — korrigierte Adressen werden automatisch neu geokodiert. |
 | **Nominatim liefert `HTTP 429` / Timeouts / viele `failed`** | Rate-Limit verletzt, generischer `User-Agent` oder IP temporär gedrosselt | 1) Eindeutigen `NOMINATIM_USER_AGENT` mit Kontakt/URL in `.env` setzen. 2) `NOMINATIM_MIN_INTERVAL=1.5` erhöhen. 3) Optional eigene Nominatim-Instanz via `NOMINATIM_URL` anbinden. 4) Prüfen, ob `geocode_cache` zu viele `error`-Einträge hat (`error` wird bewusst nicht dauerhaft als `ok`/`not_found` gecacht). |
 | **`zvg-webapp` meldet `db_ready: false`** | Noch kein erfolgreicher Scrape-Lauf erfolgt oder falscher `DATA_DIR`-Mount | `docker compose logs zvg-scraper` prüfen und einmalig `docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --max-items 10` ausführen. |
@@ -125,7 +126,7 @@ import sqlite3
 c = sqlite3.connect('file:data/sqlite.db?mode=ro', uri=True)
 print('Listings:', c.execute('SELECT land_abk, status, COUNT(*) FROM listings GROUP BY land_abk, status').fetchall())
 print('Geocode:', c.execute('SELECT geocode_status, COUNT(*) FROM listings GROUP BY geocode_status').fetchall())
-print('Last 5 runs:', c.execute('SELECT id, states, items_found, items_inserted, items_updated, items_cancelled, docs_downloaded, geocoded_ok, status FROM scrape_runs ORDER BY id DESC LIMIT 5').fetchall())
+print('Last 5 runs:', c.execute('SELECT id, states, items_found, items_inserted, items_updated, items_cancelled, docs_indexed, geocoded_ok, status FROM scrape_runs ORDER BY id DESC LIMIT 5').fetchall())
 "
 ```
 
@@ -165,4 +166,4 @@ Die Architektur ist vollständig bundeslandneutral (`listings.id = "<land_abk>:<
    curl -sf "http://127.0.0.1:8095/api/listings?land_abk=he&status=active" | python3 -m json.tool | head -n 40
    ```
 5. **Hinweis zur UI & Karten-Mitte:** Die Backend-API filtert bereits nach `land_abk`. Ein sichtbarer Bundesland-Filter im Frontend sowie dynamische Karten-Bounds sind als Folge-Ticket getrackt (siehe [`HANDOVER.md`](HANDOVER.md) → Issue #14).
-6. **Speicher-/Zeitplanung:** Jedes zusätzliche Bundesland erhöht die Laufzeit des Erstlaufs (Nominatim ≥ 1,05 s/Adresse) und den Platzbedarf in `/data/docs/`. Für den HP t640 empfiehlt sich ein schrittweises Hinzufügen.
+6. **Zeitplanung:** Jedes zusätzliche Bundesland erhöht die Laufzeit des Erstlaufs (Nominatim ≥ 1,05 s/Adresse; durch `SCRAPER_MAX_NEW_PER_RUN=50` sanft gedeckelt). Für den HP t640 empfiehlt sich ein schrittweises Hinzufügen.

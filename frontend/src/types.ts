@@ -56,9 +56,7 @@ export interface DocumentItem {
   file_id: string;
   doc_type: DocType | string;
   original_filename: string;
-  local_filename: string;
-  mime_type: string | null;
-  size_bytes: number | null;
+  size_label: string | null;
   url: string;
 }
 
@@ -103,7 +101,7 @@ export interface ScrapeRunInfo {
   items_inserted?: number;
   items_updated?: number;
   items_cancelled?: number;
-  docs_downloaded?: number;
+  docs_indexed?: number;
   geocoded_ok?: number;
   status?: string;
   error_message?: string | null;

@@ -66,14 +66,15 @@ class SearchResult:
 
 @dataclass(slots=True)
 class ParsedDocument:
-    """Attachment metadata extracted from a listing detail page."""
+    """Attachment hyperlink metadata extracted from a listing detail page."""
 
     file_id: str
     zvg_id: str
     land_abk: str
     doc_type: str
     original_filename: str
-    download_url: str
+    external_url: str
+    size_label: str | None = None
 
 
 @dataclass(slots=True)
@@ -603,6 +604,16 @@ def _extract_attachments_from_container(
 
         filename = _clean_whitespace(anchor.get_text(" ")) or f"anhang_{file_id}.pdf"
         doc_type = classify_doc_type(label, filename)
+        size_label: str | None = None
+        size_span = container.find("span", class_=re.compile(r"kleinereSchrift", re.I))
+        if size_span is not None:
+            size_label = _none_if_empty(size_span.get_text(" "))
+        if size_label is None:
+            container_text = _clean_whitespace(container.get_text(" "))
+            size_match = re.search(r"\b(\d+(?:[.,]\d+)?\s*(?:B|kB|KB|MB|GB))\b", container_text)
+            if size_match:
+                size_label = size_match.group(1)
+
         docs.append(
             ParsedDocument(
                 file_id=file_id,
@@ -610,7 +621,8 @@ def _extract_attachments_from_container(
                 land_abk=land_abk,
                 doc_type=doc_type,
                 original_filename=filename,
-                download_url=abs_url,
+                external_url=abs_url,
+                size_label=size_label,
             )
         )
     return docs

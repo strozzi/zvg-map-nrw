@@ -176,11 +176,6 @@ export function getDocTypeLabel(docType: string | null | undefined): string {
   return DOC_TYPE_LABELS[docType] || 'Dokument';
 }
 
-export function isSafeLocalDocUrl(url: string | null | undefined): boolean {
-  if (!url) return false;
-  return url.startsWith('/api/docs/') && !url.includes('..');
-}
-
 export function isSafeExternalUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   try {

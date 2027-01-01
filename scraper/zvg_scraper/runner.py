@@ -21,10 +21,10 @@ from .db import (
     start_scrape_run,
     touch_listings_last_seen,
     update_listing_geocode,
+    upsert_document,
     upsert_listing,
     utc_now_iso,
 )
-from .downloader import DocumentDownloader
 from .geocoder import NominatimGeocoder
 from .parser import (
     SEARCH_PATH_ALL,
@@ -220,7 +220,6 @@ def run_scrape(
     effective_max_new = config.max_new_per_run if max_new_per_run is None else max(0, max_new_per_run)
 
     config.data_dir.mkdir(parents=True, exist_ok=True)
-    config.docs_dir.mkdir(parents=True, exist_ok=True)
     write_heartbeat(config.heartbeat_path)
 
     conn = connect_db(config.db_path, schema_path=config.schema_path)
@@ -236,7 +235,7 @@ def run_scrape(
         "items_inserted": 0,
         "items_updated": 0,
         "items_cancelled": 0,
-        "docs_downloaded": 0,
+        "docs_indexed": 0,
         "geocoded_ok": 0,
         "status": "running",
     }
@@ -253,14 +252,6 @@ def run_scrape(
         min_interval=config.nominatim_min_interval,
         base_url=config.nominatim_url,
         client=nominatim_client,
-    )
-    downloader = DocumentDownloader(
-        conn,
-        config.docs_dir,
-        user_agent=config.zvg_user_agent,
-        timeout=config.request_timeout,
-        request_delay=config.request_delay,
-        client=http_client,
     )
 
     try:
@@ -404,8 +395,16 @@ def run_scrape(
                         stats["geocoded_ok"] += 1
 
                 for doc in parsed.documents:
-                    if downloader.download_document(listing_id, doc, referer=entry.source_url):
-                        stats["docs_downloaded"] += 1
+                    upsert_document(
+                        conn,
+                        listing_id=listing_id,
+                        file_id=doc.file_id,
+                        doc_type=doc.doc_type,
+                        original_filename=doc.original_filename,
+                        external_url=doc.external_url,
+                        size_label=doc.size_label,
+                    )
+                    stats["docs_indexed"] += 1
 
                 if idx % 10 == 0:
                     write_heartbeat(config.heartbeat_path)
@@ -427,7 +426,7 @@ def run_scrape(
             items_inserted=stats["items_inserted"],
             items_updated=stats["items_updated"],
             items_cancelled=stats["items_cancelled"],
-            docs_downloaded=stats["docs_downloaded"],
+            docs_indexed=stats["docs_indexed"],
             geocoded_ok=stats["geocoded_ok"],
         )
         logger.info("Scrape run #%d completed: %s", run_id, stats)
@@ -442,7 +441,7 @@ def run_scrape(
             items_inserted=stats["items_inserted"],
             items_updated=stats["items_updated"],
             items_cancelled=stats["items_cancelled"],
-            docs_downloaded=stats["docs_downloaded"],
+            docs_indexed=stats["docs_indexed"],
             geocoded_ok=stats["geocoded_ok"],
             error_message=str(exc),
         )
@@ -451,7 +450,6 @@ def run_scrape(
     finally:
         write_heartbeat(config.heartbeat_path)
         geocoder.close()
-        downloader.close()
         if owns_zvg_client:
             http_client.close()
         conn.close()
