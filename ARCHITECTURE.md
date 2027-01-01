@@ -44,53 +44,68 @@ Zentrale Architekturvorgaben:
 
 ```text
 zvg-map-nrw/
-├── ARCHITECTURE.md
-├── README.md
-├── compose.yaml
+├── AGENTS.md                 # Maschinenlesbarer Einstiegspunkt für Folge-Agenten
+├── ARCHITECTURE.md           # Systemarchitektur, Schema & API-Vertrag
+├── DECISIONS.md              # ADR-Log (ADR-001 bis ADR-010)
+├── RUNBOOK.md                # Betrieb, Dockge-Updates, Troubleshooting, Multi-Land
+├── HANDOVER.md               # Abschluss-Status & offene next-phase-Issues
+├── README.md                 # Benutzerübersicht & Dockge-Schnellstart
+├── compose.yaml              # Dockge-kompatibler Stack (2x 256m / 0.50 CPU)
 ├── .env.example
+├── .dockerignore
 ├── shared/
-│   └── schema.sql            # Verbindliches SQLite-Schema
+│   └── schema.sql            # Verbindliches SQLite-WAL-Schema
 ├── scraper/
 │   ├── pyproject.toml
 │   ├── requirements.txt
 │   ├── zvg_scraper/
 │   │   ├── config.py         # Env-Konfiguration & Bundesländer
 │   │   ├── db.py             # SQLite WAL, Idempotenz & Stornierungslogik
-│   │   ├── parser.py         # HTML-Parser für zvg-portal.de
-│   │   ├── classifier.py     # Objektart-Klassifizierer
+│   │   ├── parser.py         # HTML-Parser, decode_html() & GeoServer-Parser
+│   │   ├── classifier.py     # Objektart-Klassifizierer (6 Kategorien)
 │   │   ├── geocoder.py       # Nominatim-Client mit Rate-Limit & Cache
-│   │   ├── downloader.py     # Idempotenter Dokumenten-Downloader
-│   │   ├── runner.py         # Orchestrierung eines Scrape-Laufs
+│   │   ├── downloader.py     # Idempotenter Dokumenten-Downloader (Referer + Error-Guard)
+│   │   ├── runner.py         # Orchestrierung & Heartbeat-Writer
 │   │   └── main.py           # CLI (--once, --max-items, --states) & Daemon
-│   └── tests/
+│   └── tests/                # 42 pytest-Tests inkl. test_runner.py & Regressionstests
 ├── backend/
 │   ├── requirements.txt
 │   ├── app/
 │   │   ├── config.py
 │   │   ├── db.py             # Read-only SQLite-Zugriff (mode=ro)
 │   │   ├── schemas.py        # Pydantic-Response-Modelle
-│   │   ├── tile_proxy.py     # OSM-Tile-Proxy mit Disk-Cache & TTL
+│   │   ├── tile_proxy.py     # OSM-Tile-Proxy mit Disk-Cache, TTL & STALE-Fallback
 │   │   ├── routes/
 │   │   │   ├── health.py
 │   │   │   ├── listings.py
 │   │   │   ├── docs.py
 │   │   │   └── tiles.py
 │   │   └── main.py           # FastAPI App, Security-Header & Static-Serving
-│   └── tests/
+│   └── tests/                # 12 pytest-Tests
 ├── frontend/
 │   ├── package.json
+│   ├── package-lock.json
 │   ├── vite.config.ts
 │   ├── tailwind.config.js
+│   ├── postcss.config.js
+│   ├── tsconfig.json
 │   ├── index.html
 │   └── src/                  # React 18 + Tailwind + Leaflet + MarkerCluster + Lucide
+│       ├── components/       # Header, FilterBar, ListingCard, MapView, DetailDrawer, CategoryIcon
+│       └── utils/            # format.ts, markers.ts
 ├── docker/
-│   ├── Dockerfile.webapp     # Multi-Stage (Node 22 -> Python 3.12-slim)
-│   └── Dockerfile.scraper    # Python 3.12-slim
+│   ├── Dockerfile.webapp     # Multi-Stage (Node 22 -> Python 3.12-slim), 239 MB, UID 1000
+│   └── Dockerfile.scraper    # Python 3.12-slim, 203 MB, UID 1000
 ├── scripts/
 │   └── dsgvo_audit.py        # Automatisierter Zero-External-Request-Check
 └── docs/
     └── DSGVO_AUDIT.md        # Nachweisdokument aus Issue #6
 ```
+
+### Verifizierter `zvg-portal.de`-Datenfluss & Ressourcen-Footprint
+- **Suche:** `POST /index.php?button=Suchen&all=1` (mit `Referer: .../index.php?button=Termine+suchen`; Fallback auf paginiertes `button=Suchen`, max. 50 Seiten).
+- **Detailseiten & Anhänge:** `Referer`-Header ist **verpflichtend** (sonst 5-Byte-Antwort `error` mit HTTP 200). `decode_html()` behandelt gemischtes Encoding (ISO-8859-1 im `<meta>`-Header, UTF-8 im Body) fehlerfrei. Siehe Details in [`DECISIONS.md`](DECISIONS.md) (ADR-007).
+- **Container-Ressourcen (gemessen auf Docker Compose):** `zvg-webapp` **58,5 MiB / 256 MiB** (`0,17 %` CPU), `zvg-scraper` **21,6 MiB / 256 MiB** (Idle/schlafend), zusammen **~80 MiB RAM**.
 
 ## 4. Datenbankschema & Lebenszyklus
 

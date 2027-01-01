@@ -1,0 +1,84 @@
+# HANDOVER.md — Abschluss-Status & Übergabe an Hermes Agent
+
+**Stand:** 01.01.2027  
+**Repository:** [strozzi/zvg-map-nrw](https://github.com/strozzi/zvg-map-nrw) (`main`)  
+**Übergabe-Ticket:** [#13](https://github.com/strozzi/zvg-map-nrw/issues/13)
+
+---
+
+## 1. Abgeschlossene Features (Issues #1–#6, PRs #7–#12)
+
+Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/Review-Workflow umgesetzt und nach `main` gemerged:
+
+| Issue | Status | PR | Inhalt |
+| :---: | :---: | :---: | :--- |
+| [#1](https://github.com/strozzi/zvg-map-nrw/issues/1) | `CLOSED` | [#7](https://github.com/strozzi/zvg-map-nrw/pull/7) | Architektur (`ARCHITECTURE.md`), SQLite-WAL-Schema (`shared/schema.sql`), REST-API-Vertrag, `.gitignore`, `.env.example` |
+| [#2](https://github.com/strozzi/zvg-map-nrw/issues/2) | `CLOSED` | [#10](https://github.com/strozzi/zvg-map-nrw/pull/10) | NRW-Scraper (`httpx` + `BeautifulSoup`/`lxml`, kein Headless-Browser), Objektart-Klassifizierer, SQLite-Persistenz (Idempotenz/Cancellation), Nominatim-Geocoder (Rate-Limit & Cache), Dokumenten-Downloader, CLI & Intervall-Daemon |
+| [#3](https://github.com/strozzi/zvg-map-nrw/issues/3) | `CLOSED` | [#8](https://github.com/strozzi/zvg-map-nrw/pull/8) | FastAPI REST-API, Read-Only SQLite (`mode=ro`), Path-Traversal-/Symlink-sicherer Dokumenten-Server, DSGVO-OSM-Tile-Proxy (Disk-Cache, TTL, `STALE`-Fallback, kein Header-Leak), Static-Serving + Privacy-Header |
+| [#4](https://github.com/strozzi/zvg-map-nrw/issues/4) | `CLOSED` | [#9](https://github.com/strozzi/zvg-map-nrw/pull/9) | Moderne React-18/Tailwind/Leaflet-Split-View-Webapp (100 % lokal gebündelt), Marker-Clustering, objektspezifische SVG-Icons, kombinierbare Echtzeit-Filter, bidirektionale Listen-/Karten-Sync, Detail-Drawer mit 50/70-%-Grenzen & lokalen Dokumenten |
+| [#5](https://github.com/strozzi/zvg-map-nrw/issues/5) | `CLOSED` | [#11](https://github.com/strozzi/zvg-map-nrw/pull/11) | Multi-Stage-Dockerfiles (`zvg-webapp` 239 MB, `zvg-scraper` 203 MB, Non-Root UID `1000`), Dockge-kompatible `compose.yaml` mit HP-t640-Limits (`mem_limit: 256m`, `cpus: 0.50`), Healthchecks & `README.md` |
+| [#6](https://github.com/strozzi/zvg-map-nrw/issues/6) | `CLOSED` | [#12](https://github.com/strozzi/zvg-map-nrw/pull/12) | Realer NRW-Testlauf, Idempotenz-Beweis, `Referer`- & Mixed-Encoding-Fixes (`parser.py`, `runner.py`, `downloader.py`), Regressionstests, `scripts/dsgvo_audit.py` & `docs/DSGVO_AUDIT.md` |
+
+---
+
+## 2. Exakter Verifizierungsstatus
+
+### Automatisierte Tests
+- **Gesamt:** **54 / 54 `pytest`-Tests grün** (`scraper/tests`: 42 passed, `backend/tests`: 12 passed; Laufzeit ~4,4 s).
+- **Frontend-Build:** `npm --prefix frontend run build` (`tsc --noEmit && vite build`) fehlerfrei.
+
+### Letzter erfolgreicher NRW-Scrape & Idempotenz-Nachweis
+- **Kommando:** `docker compose run --rm zvg-scraper python -m zvg_scraper.main --once --states nw --max-items 60`
+- **Stichproben-Ergebnis (Lauf #1 & #2 nach UTF-8-Fix):**
+  - **60** reale NRW-Objekte aus **41** Amtsgerichten geladen (Wertbereich `5.600 € – 1.190.000 €`)
+  - Kategorie-Verteilung: `einfamilienhaus` (21), `eigentumswohnung` (16), `gewerbe` (10), `mehrfamilienhaus` (10), `sonstiges` (2), `grundstueck` (1)
+  - **Geokodierquote:** **60 / 60 (`100,0 %`)**, `0` fehlgeschlagen, **0 Mojibake-Reste**, `131` Einträge in `geocode_cache`
+  - **Dokumente:** **209 Dateien (`138,94 MB`)** — 71 Gutachten, 68 Bekanntmachungen, 38 Exposés, 32 Objektfotos (`./data` gesamt: `143 MB`)
+- **Idempotenz-Nachweis (Lauf #3):**
+  - `items_found: 60`, `items_inserted: 0`, `items_updated: 60`, `items_cancelled: 0`, `docs_downloaded: 0`, `geocoded_ok: 0`, **0 Nominatim-Anfragen**
+
+### DSGVO- & Security-Check
+- **`scripts/dsgvo_audit.py` (`/app/static`):** **PASS — 0 externe Browser-Subressourcen** (keine CDNs, Google Fonts, direkten OSM-Tile-URLs oder Tracker).
+- **Live-Browser-Prüfung (`http://localhost:8080`):** `60` Treffer / `60` auf Karte, `12/12` sichtbare Kacheln lokal über `/api/tiles/...`, `externalAssetCount: 0`, `externalUrlsInHtml: []`, `0` Konsolenfehler; Detail-Drawer (`AG Viersen · 0022 K 0018/ 2024`) & Filter (`Einfamilienhaus 21`) synchron geprüft.
+- **Live-OSM-Tile-Proxy:** `x-tile-cache: MISS` → **`HIT`** (`data/tiles/8/133/85.png`, `54.743 Bytes`), `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, keine Client-Header-Weiterleitung.
+- **Path-Traversal-Schutz:** `/api/docs/nw_169365/..%2f..%2fsqlite.db` → `HTTP 404`.
+- **Detailbericht:** [`docs/DSGVO_AUDIT.md`](docs/DSGVO_AUDIT.md).
+
+### Laufzeit-Metriken (HP-t640-tauglich)
+- `zvg-webapp`: **healthy** · Image `239 MB` · **58,46 MiB / 256 MiB RAM** (`0,17 %` CPU)
+- `zvg-scraper`: **healthy** · Image `203 MB` · **21,63 MiB / 256 MiB RAM** (schlafend)
+- **Gesamt-RAM im Leerlauf:** **~80 MiB**
+
+---
+
+## 3. Offene Punkte / Nächste Phase (`next-phase` GitHub-Issues)
+
+Alle offenen Erweiterungsideen sind als trackbare GitHub-Issues mit dem Label `next-phase` angelegt:
+
+- [#14](https://github.com/strozzi/zvg-map-nrw/issues/14) — **Multi-Bundesland-Filter (`land_abk`) & dynamische Karten-Bounds im Frontend** (`next-phase`, `frontend`)
+- [#15](https://github.com/strozzi/zvg-map-nrw/issues/15) — **GitHub Actions CI-Pipeline (`pytest`, Frontend-Build & DSGVO-Audit) + Tile-Cache-Pruning** (`next-phase`, `devops`, `dsgvo`)
+- [#16](https://github.com/strozzi/zvg-map-nrw/issues/16) — **PDF-Vorschau-Modal, Bildergalerie-Lightbox & optionale Volltextsuche in Dokumenten** (`next-phase`, `frontend`, `backend`)
+- [#17](https://github.com/strozzi/zvg-map-nrw/issues/17) — **Suchprofile & optionale Benachrichtigungen (Webhook / ntfy) bei neuen Terminen** (`next-phase`, `backend`, `scraper`)
+
+---
+
+## 4. Bekannte Einschränkungen
+
+1. **Test-Stichprobe vs. Gesamtdatenbank:** Der verifizierte Lauf nutzte `--max-items 60` (statt `0` = alle NRW-Termine). Für den Produktivbetrieb auf dem HP t640 ist in `.env.example` `SCRAPER_MAX_ITEMS=0` voreingestellt.
+2. **Kein Tile-Cache-Größenlimit (nur TTL):** `/data/tiles/` prüft aktuell die 30-Tage-TTL bei Zugriff, löscht aber keine ungenutzten alten Dateien automatisch (siehe Issue #15).
+3. **Keine Live-Capture von `performance.getEntriesByType('resource')` in der Remote-Browser-Sandbox:** `page.evaluate` / `page.networkRequests()` waren in der isolierten Webview-Sandbox nicht verfügbar; Zero-External-Requests wurde daher kombiniert über vollständige statische Bundle-Analyse (`scripts/dsgvo_audit.py`) plus Live-DOM-/HTML-/Tile-Prüfung verifiziert.
+4. **Kein dedizierter Linter (`ruff`/`eslint`) im Repo:** Qualitätssicherung läuft aktuell über `pytest`, `tsc --noEmit` und `scripts/dsgvo_audit.py` (CI-Integration siehe Issue #15).
+5. **Frontend-Karten-Center fest auf NRW (`[51.4332, 7.6616]`):** Beim Aktivieren weiterer Bundesländer sollte Issue #14 umgesetzt werden.
+6. **Andere Bundesländer noch nicht live gescraped:** Schema, Scraper und API sind multi-bundeslandfähig, der Live-Test wurde bisher nur für `nw` durchgeführt (siehe `RUNBOOK.md` Abschnitt 4 für Smoke-Tests weiterer Länder).
+7. **Passiver `zvg-portal.de`-Source-Link:** Beim Klick öffnet der Browser direkt `zvg-portal.de` (nur nach expliziter Nutzeraktion).
+8. **Optionale `Ansprechpartner`-Zeilen in amtlichen Freitexten:** Der Scraper legt keinerlei Schuldnerdaten-Felder an; der amtliche Beschreibungstext wird unverändert übernommen.
+
+---
+
+## 5. Übergabe-Checkliste für Hermes Agent
+
+- [x] Einstiegspunkt [`AGENTS.md`](AGENTS.md) gelesen
+- [x] Architekturentscheidungen & `zvg-portal.de`-Quirks in [`DECISIONS.md`](DECISIONS.md) geprüft
+- [x] Betrieb & Erweiterung in [`RUNBOOK.md`](RUNBOOK.md) verfügbar
+- [ ] Bei jeder größeren Änderung/PR: betroffene Doku-Dateien **im selben Commit** aktualisieren
+- [ ] Nächstes sinnvolles Arbeitspaket aus den `next-phase`-Issues (#14–#17) wählen
