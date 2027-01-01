@@ -432,9 +432,11 @@ def test_listing_detail_and_404(tmp_path: Path) -> None:
     assert detail["grenze_50_eur"] == 219500.0
     assert detail["grenze_70_eur"] == 307300.0
     assert len(detail["documents"]) == 2
-    assert detail["documents"][0]["url"] == "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381617&zvg_id=1001"
+    assert detail["documents"][0]["url"] == f"/api/documents/{detail['documents'][0]['id']}"
+    assert detail["documents"][0]["external_url"] == "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381617&zvg_id=1001"
     assert detail["documents"][0]["size_label"] == "74.36 kB"
-    assert detail["documents"][1]["url"] == "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381618&zvg_id=1001"
+    assert detail["documents"][1]["url"] == f"/api/documents/{detail['documents'][1]['id']}"
+    assert detail["documents"][1]["external_url"] == "https://www.zvg-portal.de/index.php?button=showAnhang&land_abk=nw&file_id=381618&zvg_id=1001"
     assert detail["documents"][1]["size_label"] == "1.02 MB"
 
     assert client.get("/api/listings/nw:999999").status_code == 404

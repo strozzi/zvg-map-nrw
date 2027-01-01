@@ -51,6 +51,7 @@ class DocumentOut(BaseModel):
     original_filename: str
     size_label: str | None = None
     url: str
+    external_url: str | None = None
 
 
 class ListingDetail(ListingSummary):

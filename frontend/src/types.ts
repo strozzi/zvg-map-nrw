@@ -58,6 +58,7 @@ export interface DocumentItem {
   original_filename: string;
   size_label: string | null;
   url: string;
+  external_url?: string | null;
 }
 
 export interface ListingDetail extends ListingSummary {

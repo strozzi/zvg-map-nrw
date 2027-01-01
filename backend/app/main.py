@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 
 from .config import Settings, load_settings
-from .routes import health, listings, tiles
+from .routes import documents, health, listings, tiles
 
 
 def _get_settings(request: Request) -> Settings:
@@ -24,6 +24,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.tile_transport = None
+    app.state.doc_transport = None
 
     @app.middleware("http")
     async def add_privacy_security_headers(request: Request, call_next) -> Response:
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(listings.router)
+    app.include_router(documents.router)
     app.include_router(tiles.router)
 
     @app.get("/{full_path:path}", include_in_schema=False)

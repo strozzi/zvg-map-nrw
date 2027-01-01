@@ -22,14 +22,15 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 | [#19](https://github.com/strozzi/zvg-map-nrw/issues/19) | `CLOSED` | [#20](https://github.com/strozzi/zvg-map-nrw/pull/20) | Schonendes Delta-Scraping: Nur zukünftige Termine, Vorab-Diff gegen SQLite (`0` Detail-GETs bei unveränderten Objekten), max. `50` neue/Lauf, Delay `1,2 s` + Jitter `0,4 s`, Backoff & Circuit-Breaker |
 | [#21](https://github.com/strozzi/zvg-map-nrw/issues/21) | `CLOSED` | [#22](https://github.com/strozzi/zvg-map-nrw/pull/22) | Standard-Host-Port auf `8095` umgestellt (Konfliktvermeidung mit `8080`), Port-Check-Anleitung in `RUNBOOK.md` & permanente Regel „immer vollständig abnahme- und übergabereif halten“ in `AGENTS.md` |
 | [#23](https://github.com/strozzi/zvg-map-nrw/issues/23) | `CLOSED` | [#24](https://github.com/strozzi/zvg-map-nrw/pull/24) | Keine lokalen Dokument-Downloads mehr (ADR-012): Nur externe Hyperlinks zu `zvg-portal.de` in SQLite (`external_url`, `size_label`, `docs_indexed`), automatische DB-Migration, `/api/docs` entfernt, passive Links + AZ-Kopierbutton im `DetailDrawer` |
-| [#25](https://github.com/strozzi/zvg-map-nrw/issues/25) | `CLOSED` | *aktueller PR* | Hardware-spezifische Referenzen entfernt und durch generisches `Embedded Device` / `<host-ip>` ersetzt |
+| [#25](https://github.com/strozzi/zvg-map-nrw/issues/25) | `CLOSED` | [#26](https://github.com/strozzi/zvg-map-nrw/pull/26) | Hardware-spezifische Referenzen entfernt und durch generisches `Embedded Device` / `<host-ip>` ersetzt |
+| [#27](https://github.com/strozzi/zvg-map-nrw/issues/27) | `CLOSED` | *aktueller PR* | Zustandsloser On-Demand-Stream-Proxy `GET /api/documents/{doc_id}` (setzt `Referer` serverseitig, 0 Disk-Speicherung, SSRF-Guard, Magic-Byte-Sniffing) + überarbeiteter `DetailDrawer`-Footer (AZ-Copy + Portal-Suche) |
 
 ---
 
 ## 2. Exakter Verifizierungsstatus
 
 ### Automatisierte Tests
-- **Gesamt:** **54 / 54 `pytest`-Tests grün** (`scraper/tests`: 42 passed inkl. Auto-Migration, `backend/tests`: 12 passed; Laufzeit ~4,4 s).
+- **Gesamt:** **59 / 59 `pytest`-Tests grün** (`scraper/tests`: 42 passed inkl. Auto-Migration, `backend/tests`: 17 passed inkl. `test_documents.py`).
 - **Frontend-Build:** `npm --prefix frontend run build` (`tsc --noEmit && vite build`) fehlerfrei.
 
 ### Letzter erfolgreicher NRW-Scrape & Delta-Scraping-Nachweis

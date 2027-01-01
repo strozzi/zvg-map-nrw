@@ -66,12 +66,10 @@ export function DetailDrawer({
   const meta = getCategoryMeta(item?.objektart_kategorie);
   const isCancelled = item?.status === 'cancelled';
 
-  // All documents & photos are passive external links — NEVER auto-loaded via <img>
-  const documents: DocumentItem[] = (detail?.documents ?? []).filter((doc) =>
-    isSafeExternalUrl(doc.url),
+  // All documents & photos are passive click-only links streamed live via /api/documents/{id} — NEVER auto-loaded via <img>
+  const documents: DocumentItem[] = (detail?.documents ?? []).filter(
+    (doc) => doc.url.startsWith('/api/documents/') || isSafeExternalUrl(doc.url),
   );
-
-  const sourceUrlSafe = isSafeExternalUrl(item?.source_url);
 
   async function handleCopyAktenzeichen() {
     if (!item?.aktenzeichen) return;
@@ -290,11 +288,11 @@ export function DetailDrawer({
             </section>
           )}
 
-          {/* External Materials on zvg-portal.de (passive links only — zero external auto-loads) */}
-          <section aria-label="Materialien auf zvg-portal.de">
+          {/* Materials & Documents (passive click-only links streamed live via /api/documents/{id} — zero disk storage, zero auto-loads) */}
+          <section aria-label="Materialien und Dokumente">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2.5 flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-              Materialien auf zvg-portal.de ({documents.length})
+              Materialien &amp; Dokumente ({documents.length})
             </h3>
             {isLoading && !detail ? (
               <p className="text-xs text-slate-500">Dokumentenlinks werden geladen…</p>
@@ -332,7 +330,7 @@ export function DetailDrawer({
                             <p className="text-sm font-semibold text-slate-900 truncate group-hover:text-indigo-700 flex items-center gap-1.5">
                               <span>{getDocTypeLabel(doc.doc_type)}</span>
                               <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
-                                extern
+                                {isPhoto ? 'Foto' : 'PDF'}
                               </span>
                             </p>
                             <p className="text-xs text-slate-500 truncate">
@@ -352,66 +350,48 @@ export function DetailDrawer({
               </ul>
             )}
 
-            {/* Helpful note about zvg-portal.de Referer protection */}
-            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600 flex items-start gap-2 leading-relaxed">
+            <p className="mt-3 text-[11px] text-slate-500 flex items-start gap-1.5 leading-relaxed">
               <Info className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <div className="min-w-0 space-y-1.5">
-                <p>
-                  Dokumente werden nicht lokal gespeichert, sondern direkt auf{' '}
-                  <strong>zvg-portal.de</strong> geöffnet. Falls das Portal wegen seiner
-                  Referer-Prüfung <code>error</code> anzeigt, öffne bitte die{' '}
-                  <a
-                    href={ZVG_SEARCH_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline text-indigo-700 hover:text-indigo-900"
-                  >
-                    Portal-Suche
-                  </a>{' '}
-                  und suche nach dem Aktenzeichen:
-                </p>
-                {item?.aktenzeichen && (
-                  <button
-                    type="button"
-                    onClick={handleCopyAktenzeichen}
-                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:border-indigo-400 hover:text-indigo-700 transition font-mono text-[11px]"
-                  >
-                    {copiedAz ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
-                        <span>Kopiert</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" aria-hidden="true" />
-                        <span>{item.aktenzeichen}</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
+              <span>
+                Dokumente und Fotos werden erst bei Klick live von{' '}
+                <strong>zvg-portal.de</strong> gestreamt (keine lokale Speicherung).
+              </span>
+            </p>
           </section>
         </div>
 
-        {/* Sticky Footer: explicit user-clicked source link */}
-        <div className="shrink-0 px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-          <span className="text-[11px] text-slate-500">
-            Externer Link öffnet sich erst bei Klick
-          </span>
-          {sourceUrlSafe && item?.source_url ? (
-            <a
-              href={item.source_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shrink-0"
+        {/* Sticky Footer: copy Aktenzeichen + open zvg-portal.de search (showZvg blocks external Referer) */}
+        <div className="shrink-0 px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2.5">
+          {item?.aktenzeichen ? (
+            <button
+              type="button"
+              onClick={handleCopyAktenzeichen}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:border-indigo-400 hover:text-indigo-700 transition text-xs font-medium"
             >
-              <span>Originalquelle auf zvg-portal.de öffnen</span>
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            </a>
+              {copiedAz ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                  <span>Kopiert</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="font-mono">{item.aktenzeichen}</span>
+                </>
+              )}
+            </button>
           ) : (
-            <span className="text-xs text-slate-400">Keine Quell-URL</span>
+            <span className="text-[11px] text-slate-500">Externer Link öffnet sich erst bei Klick</span>
           )}
+          <a
+            href={ZVG_SEARCH_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shrink-0"
+          >
+            <span>Portal-Suche auf zvg-portal.de</span>
+            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
         </div>
       </aside>
     </div>

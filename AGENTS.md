@@ -63,17 +63,19 @@
 │   │   ├── __init__.py
 │   │   ├── config.py                   # Settings / load_settings() mit allen Defaults
 │   │   ├── schemas.py                  # Pydantic-Response-Modelle
-│   │   ├── db.py                       # Read-Only SQLite (mode=ro), Filter, 50/70-%-Grenzen, ext. Doc-Links
+│   │   ├── db.py                       # Read-Only SQLite (mode=ro), Filter, 50/70-%-Grenzen, Doc-Stream-Targets
 │   │   ├── tile_proxy.py               # OSM-Tile-Proxy (Validierung, TTL, atomares Write, STALE-Fallback)
 │   │   ├── main.py                     # FastAPI-App, Privacy-/Security-Header & SPA-Fallback
 │   │   └── routes/
 │   │       ├── __init__.py
 │   │       ├── health.py               # GET /api/health
 │   │       ├── listings.py             # GET /api/listings, /api/listings/{id}, /api/filters
+│   │       ├── documents.py            # GET /api/documents/{doc_id} (On-Demand-Stream-Proxy, 0 Disk)
 │   │       └── tiles.py                # GET /api/tiles/{z}/{x}/{y}.png (X-Tile-Cache: HIT|MISS|STALE)
 │   └── tests/
 │       ├── __init__.py
-│       ├── test_api.py                 # Read-Only, fehlende DB, Filter, 50/70%, ext. URLs, /api/docs 404, SPA
+│       ├── test_api.py                 # Read-Only, fehlende DB, Filter, 50/70%, Stream/ext. URLs, /api/docs 404, SPA
+│       ├── test_documents.py           # On-Demand-Stream-Proxy (PDF/JPEG-Sniff, Referer, SSRF, Error 502)
 │       └── test_tiles.py               # Koordinaten, MISS->HIT, kein Header-Leak, STALE-Fallback
 ├── frontend/
 │   ├── package.json                    # Scripts: dev, build (tsc --noEmit && vite build), preview
@@ -98,7 +100,7 @@
 │           ├── FilterBar.tsx           # Suche, Amtsgericht-Multi-Select, Chips, Datum/Wert, Status, Sort
 │           ├── ListingCard.tsx         # Listenkarte mit 50/70-%-Kompaktansicht & Auswahl-Highlight
 │           ├── MapView.tsx             # Leaflet + MarkerCluster + /api/tiles/... + Legende + Sync
-│           ├── DetailDrawer.tsx        # Eckdaten, 50/70-%-Grenzen, lokale Dokumente, passiver zvg-Link
+│           ├── DetailDrawer.tsx        # Eckdaten, 50/70-%-Grenzen, Live-Stream-Dokumente, AZ-Copy + Portal-Suche
 │           └── CategoryIcon.tsx        # Lucide-Icons pro Objektart
 ├── docker/
 │   ├── Dockerfile.webapp               # Multi-Stage (node:22-alpine -> python:3.12-slim), UID 1000
@@ -119,7 +121,7 @@
 python3 -m venv .venv
 .venv/bin/pip install -r scraper/requirements.txt -r backend/requirements.txt
 
-# Alle Unit- & Integrationstests ausführen (Erwartung: 54 passed)
+# Alle Unit- & Integrationstests ausführen (Erwartung: 59 passed)
 .venv/bin/pytest -v scraper/tests backend/tests
 
 # Einzelne Test-Suites
