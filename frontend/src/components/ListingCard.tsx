@@ -6,7 +6,6 @@ import {
   Gavel,
   Image as ImageIcon,
   MapPin,
-  MapPinOff,
   Sparkles,
 } from 'lucide-react';
 import type { ListingSummary } from '../types';
@@ -28,8 +27,6 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
   function ListingCard({ listing, selected, onSelect }, ref) {
     const meta = getCategoryMeta(listing.objektart_kategorie);
     const isCancelled = listing.status === 'cancelled';
-    const hasCoords =
-      typeof listing.lat === 'number' && typeof listing.lon === 'number';
     const addressLine =
       listing.adresse ||
       [listing.plz, listing.ort].filter(Boolean).join(' ') ||
@@ -88,32 +85,28 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
                 {formatDistanceKm(listing.distance_km)}
               </span>
             )}
-            {!hasCoords && (
-              <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0"
-                title="Keine Geokoordinaten verfügbar (nicht auf der Karte sichtbar)"
-              >
-                <MapPinOff className="w-3 h-3" aria-hidden="true" />
-                Ohne Koord.
-              </span>
-            )}
           </div>
         </div>
 
         {/* Price Row */}
         <div className="flex items-baseline justify-between gap-2 mb-2">
-          <span
-            className={`text-lg font-bold tracking-tight tabular-nums ${
-              isCancelled
-                ? 'text-slate-500 dark:text-slate-400 line-through'
-                : 'text-slate-900 dark:text-slate-100'
-            }`}
-          >
-            {formatEur(listing.verkehrswert_eur)}
-          </span>
+          <div className="min-w-0">
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+              Schätzwert
+            </span>
+            <span
+              className={`text-lg font-bold tracking-tight tabular-nums ${
+                isCancelled
+                  ? 'text-slate-500 dark:text-slate-400 line-through'
+                  : 'text-slate-900 dark:text-slate-100'
+              }`}
+            >
+              {formatEur(listing.verkehrswert_eur)}
+            </span>
+          </div>
           {(listing.grenze_50_eur !== null ||
             listing.grenze_70_eur !== null) && (
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+            <span className="hidden sm:inline text-[11px] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
               {listing.grenze_50_eur !== null && (
                 <span>50%: {formatEur(listing.grenze_50_eur)}</span>
               )}
@@ -137,9 +130,9 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
           <span className="line-clamp-2 leading-snug">{addressLine}</span>
         </div>
 
-        {/* Raw object type subtitle if informative */}
+        {/* Raw object type subtitle (desktop/tablet only) */}
         {listing.objektart_raw && (
-          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mb-2.5 pl-5">
+          <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mb-2.5 pl-5">
             {listing.objektart_raw}
           </p>
         )}
@@ -177,8 +170,8 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
           </div>
         </div>
 
-        {/* Court + case reference */}
-        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
+        {/* Court + case reference (desktop/tablet only) */}
+        <div className="hidden sm:flex mt-1.5 items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
           <Gavel className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
           <span className="truncate">
             AG {listing.amtsgericht} · {listing.aktenzeichen}
