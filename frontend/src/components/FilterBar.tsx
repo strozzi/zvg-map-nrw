@@ -238,7 +238,7 @@ export function FilterBar({
             type="search"
             value={filters.q}
             onChange={(e) => onChange({ ...filters, q: e.target.value })}
-            placeholder="Suche: Ort, Objekt, AZ…"
+            placeholder="Ort oder PLZ suchen…"
             aria-label="Freitextsuche"
             className="w-full h-9 pl-8 sm:pl-9 pr-7 sm:pr-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
           />
@@ -583,7 +583,7 @@ export function FilterBar({
               htmlFor="mobile-location-input"
               className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
             >
-              Standort / PLZ (Entfernungssortierung)
+              Standort &amp; Umkreis
             </label>
             <form
               onSubmit={(e) => void handleLocationSubmit(e)}
@@ -804,14 +804,14 @@ export function FilterBar({
             </div>
           </div>
 
-          {/* 2-col Verkehrswert min / max */}
+          {/* 2-col Budget min / max */}
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label
                 htmlFor="mobile-filter-min-val"
                 className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5"
               >
-                Wert min. (€)
+                Preis ab (€)
               </label>
               <input
                 id="mobile-filter-min-val"
@@ -831,7 +831,7 @@ export function FilterBar({
                 htmlFor="mobile-filter-max-val"
                 className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5"
               >
-                Wert max. (€)
+                Max. Budget (€)
               </label>
               <input
                 id="mobile-filter-max-val"
