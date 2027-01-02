@@ -467,7 +467,7 @@ export function FilterBar({
           />
         </div>
 
-        {/* Desktop 1-click "Alle NRW" bypass when user defaults are active */}
+        {/* Desktop 1-click "Alle zeigen" bypass when user defaults are active */}
         {hasCustomDefaults && resetBehavior === 'defaults' && hasActiveFilters && (
           <button
             type="button"
@@ -476,10 +476,10 @@ export function FilterBar({
               setGeocodeError(null);
               onShowAll();
             }}
-            title="Temporär alle NRW-Auktionen ohne Filter anzeigen"
+            title="Temporär alle Auktionen ohne Filter anzeigen"
             className="hidden sm:inline-flex h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 items-center gap-1 shrink-0 transition"
           >
-            <span>Alle NRW</span>
+            <span>Alle zeigen</span>
           </button>
         )}
 
@@ -882,7 +882,7 @@ export function FilterBar({
                     }}
                     className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300"
                   >
-                    Alle NRW
+                    Alle zeigen
                   </button>
                 )}
             </div>
