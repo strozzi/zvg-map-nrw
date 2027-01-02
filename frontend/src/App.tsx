@@ -18,9 +18,12 @@ import { FilterBar } from './components/FilterBar';
 import { Header, type MobileView } from './components/Header';
 import { ListingCard } from './components/ListingCard';
 import { MapView } from './components/MapView';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import { StatsView, type StatsDrilldown } from './components/StatsView';
 import {
   INITIAL_FILTER_STATE,
+  type AppPage,
   type FilterState,
   type FiltersResponse,
   type ListingDetail,
@@ -103,6 +106,61 @@ export function App() {
 
   const [mobileView, setMobileView] = useState<MobileView>(
     () => loadUserSettings().mobileStartView,
+  );
+  const [activePage, setActivePage] = useState<AppPage>(() =>
+    typeof window !== 'undefined' &&
+    window.location.pathname.startsWith('/statistiken')
+      ? 'stats'
+      : 'discover',
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      setActivePage(
+        window.location.pathname.startsWith('/statistiken')
+          ? 'stats'
+          : 'discover',
+      );
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const handlePageChange = useCallback((page: AppPage) => {
+    setActivePage(page);
+    const targetPath = page === 'stats' ? '/statistiken' : '/';
+    if (
+      typeof window !== 'undefined' &&
+      window.location.pathname !== targetPath
+    ) {
+      window.history.pushState(null, '', targetPath);
+    }
+  }, []);
+
+  const handleSelectDiscoverView = useCallback(
+    (view: MobileView) => {
+      setMobileView(view);
+      handlePageChange('discover');
+    },
+    [handlePageChange],
+  );
+
+  const handleStatsDrilldown = useCallback(
+    (patch: StatsDrilldown) => {
+      setFilters((prev) => ({
+        ...prev,
+        ...(patch.kategorie !== undefined
+          ? { kategorien: patch.kategorie ? [patch.kategorie] : [] }
+          : {}),
+        ...(patch.amtsgericht !== undefined
+          ? { amtsgerichte: patch.amtsgericht ? [patch.amtsgericht] : [] }
+          : {}),
+        ...(patch.minValue !== undefined ? { minValue: patch.minValue } : {}),
+        ...(patch.maxValue !== undefined ? { maxValue: patch.maxValue } : {}),
+      }));
+      handlePageChange('discover');
+    },
+    [handlePageChange],
   );
 
   const cardRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -429,11 +487,11 @@ export function App() {
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
       <Header
+        activePage={activePage}
+        onPageChange={handlePageChange}
         total={total}
         geocodedCount={geocodedCount}
         lastScrapeRun={filterOptions?.last_scrape_run ?? null}
-        mobileView={mobileView}
-        onMobileViewChange={setMobileView}
         isLoading={isLoading}
         syncStatus={syncStatus}
         syncTriggering={syncTriggering}
@@ -441,20 +499,22 @@ export function App() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <FilterBar
-        filters={filters}
-        filterOptions={filterOptions}
-        newTodayCount={newTodayCount}
-        activeTotal={total}
-        hasCustomDefaults={hasCustomDefaults}
-        resetBehavior={userSettings.resetBehavior}
-        onChange={setFilters}
-        onReset={handleResetFilters}
-        onShowAll={handleShowAll}
-      />
+      {activePage === 'discover' ? (
+        <>
+          <FilterBar
+            filters={filters}
+            filterOptions={filterOptions}
+            newTodayCount={newTodayCount}
+            activeTotal={total}
+            hasCustomDefaults={hasCustomDefaults}
+            resetBehavior={userSettings.resetBehavior}
+            onChange={setFilters}
+            onReset={handleResetFilters}
+            onShowAll={handleShowAll}
+          />
 
-      {/* Split-View Main Workspace */}
-      <main className="flex-1 min-h-0 flex relative overflow-hidden">
+          {/* Split-View Main Workspace */}
+          <main className="flex-1 min-h-0 flex relative overflow-hidden">
         {/* Left List Pane */}
         <section
           aria-label="Liste der Zwangsversteigerungen"
@@ -658,13 +718,29 @@ export function App() {
             onSelect={handleSelect}
             fitBoundsToken={fitBoundsToken}
             selectionSource={selectionSource}
-            isVisible={mobileView === 'map'}
+            isVisible={activePage === 'discover' && mobileView === 'map'}
             refLocation={filters.refLocation}
             maxKm={filters.maxKm}
             mobileLegendCollapsed={userSettings.mobileLegendCollapsed}
           />
         </section>
       </main>
+        </>
+      ) : (
+        <StatsView
+          filterOptions={filterOptions}
+          onDrilldown={handleStatsDrilldown}
+        />
+      )}
+
+      <MobileBottomNav
+        activePage={activePage}
+        mobileView={mobileView}
+        total={total}
+        geocodedCount={geocodedCount}
+        onSelectDiscoverView={handleSelectDiscoverView}
+        onSelectStats={() => handlePageChange('stats')}
+      />
 
       <DetailDrawer
         listingId={selectedId}
