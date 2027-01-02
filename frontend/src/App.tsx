@@ -18,7 +18,7 @@ import { FilterBar } from './components/FilterBar';
 import { Header, type MobileView } from './components/Header';
 import { ListingCard } from './components/ListingCard';
 import { MapView } from './components/MapView';
-import { MobileBottomNav } from './components/MobileBottomNav';
+import { MobileMenuDrawer } from './components/MobileMenuDrawer';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { StatsView, type StatsDrilldown } from './components/StatsView';
 import {
@@ -58,6 +58,7 @@ export function App() {
     loadUserSettings(),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [filters, setFilters] = useState<FilterState>(() =>
     buildFilterStateFromSettings(loadUserSettings()),
@@ -497,6 +498,7 @@ export function App() {
         syncTriggering={syncTriggering}
         hasCustomSettings={hasCustomSettings}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenMobileMenu={() => setMobileMenuOpen(true)}
       />
 
       {activePage === 'discover' ? (
@@ -743,13 +745,22 @@ export function App() {
         />
       )}
 
-      <MobileBottomNav
+      <MobileMenuDrawer
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
         activePage={activePage}
         mobileView={mobileView}
         total={total}
         geocodedCount={geocodedCount}
+        isSyncActive={
+          syncStatus?.state === 'running' ||
+          syncStatus?.state === 'queued' ||
+          syncTriggering
+        }
+        hasCustomSettings={hasCustomSettings}
         onSelectDiscoverView={handleSelectDiscoverView}
         onSelectStats={() => handlePageChange('stats')}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       <DetailDrawer
