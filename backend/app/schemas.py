@@ -52,6 +52,9 @@ class ListingSummary(BaseModel):
 class ListingsResponse(BaseModel):
     total: int
     geocoded_count: int
+    limit: int | None = None
+    offset: int = 0
+    has_more: bool = False
     items: list[ListingSummary]
 
 

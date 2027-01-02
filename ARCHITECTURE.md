@@ -80,7 +80,7 @@ zvg-map-nrw/
 │   │   │   ├── geocode.py        # DSGVO-Standortsuche (LRU -> Read-Only SQLite -> Nominatim)
 │   │   │   └── tiles.py
 │   │   └── main.py           # FastAPI App, Security-Header & Static-Serving
-│   └── tests/                # 21 pytest-Tests (inkl. test_documents.py, test_geocode.py)
+│   └── tests/                # 22 pytest-Tests (inkl. test_documents.py, test_geocode.py & Pagination)
 ├── frontend/
 │   ├── package.json
 │   ├── package-lock.json
@@ -142,6 +142,8 @@ Query-Parameter (alle optional und frei kombinierbar):
 - `q`: Freitextsuche (Amtsgericht, Aktenzeichen, Objektart, Beschreibung, Adresse, Ort, PLZ)
 - `ref_lat`, `ref_lon`: Optionale Referenzkoordinaten (WGS-84) für Luftlinien-Berechnung (`distance_km`)
 - `max_km`: Optionaler Umkreisfilter in Kilometern (`0 < max_km <= 1000`, erfordert `ref_lat`/`ref_lon`)
+- `limit`: Optionale Seitengröße (`1..500`, Frontend nutzt `25` für Infinite-Scroll)
+- `offset`: Optionaler Start-Index (`>= 0`, Standard `0`)
 - `sort`: `termin_asc` (Standard), `termin_desc`, `value_asc`, `value_desc`, `updated_desc`, `distance_asc`, `distance_desc`
 
 Antwort:
@@ -149,6 +151,9 @@ Antwort:
 {
   "total": 42,
   "geocoded_count": 39,
+  "limit": 25,
+  "offset": 0,
+  "has_more": true,
   "items": [
     {
       "id": "nw:169365",

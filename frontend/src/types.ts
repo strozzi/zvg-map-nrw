@@ -89,6 +89,9 @@ export interface ListingDetail extends ListingSummary {
 export interface ListingsResponse {
   total: number;
   geocoded_count: number;
+  limit?: number | null;
+  offset?: number;
+  has_more?: boolean;
   items: ListingSummary[];
 }
 

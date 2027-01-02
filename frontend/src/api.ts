@@ -41,7 +41,15 @@ export function fetchFilters(signal?: AbortSignal): Promise<FiltersResponse> {
   return fetchJson<FiltersResponse>('/api/filters', signal);
 }
 
-export function buildListingsQuery(filters: FilterState): string {
+export interface PaginationParams {
+  limit?: number;
+  offset?: number;
+}
+
+export function buildListingsQuery(
+  filters: FilterState,
+  pagination?: PaginationParams,
+): string {
   const params = new URLSearchParams();
 
   if (filters.q.trim()) {
@@ -82,6 +90,13 @@ export function buildListingsQuery(filters: FilterState): string {
     }
   }
 
+  if (typeof pagination?.limit === 'number' && pagination.limit > 0) {
+    params.set('limit', String(pagination.limit));
+  }
+  if (typeof pagination?.offset === 'number' && pagination.offset > 0) {
+    params.set('offset', String(pagination.offset));
+  }
+
   params.set('status', filters.status);
   params.set('sort', filters.sort);
 
@@ -92,8 +107,12 @@ export function buildListingsQuery(filters: FilterState): string {
 export function fetchListings(
   filters: FilterState,
   signal?: AbortSignal,
+  pagination?: PaginationParams,
 ): Promise<ListingsResponse> {
-  return fetchJson<ListingsResponse>(buildListingsQuery(filters), signal);
+  return fetchJson<ListingsResponse>(
+    buildListingsQuery(filters, pagination),
+    signal,
+  );
 }
 
 export function fetchListingDetail(

@@ -144,8 +144,14 @@ export function FilterBar({
     setGeocodeError(null);
     try {
       const loc = await geocodeLocation(query);
+      const trimmedQ = filters.q.trim();
+      const shouldClearQ =
+        trimmedQ.length > 0 &&
+        (/^\d{5}$/.test(trimmedQ) ||
+          trimmedQ.toLowerCase() === query.toLowerCase());
       onChange({
         ...filters,
+        q: shouldClearQ ? '' : filters.q,
         refLocation: {
           query: loc.query,
           label: loc.label,
@@ -211,7 +217,7 @@ export function FilterBar({
             type="search"
             value={filters.q}
             onChange={(e) => onChange({ ...filters, q: e.target.value })}
-            placeholder="Ort, PLZ, Aktenzeichen, Objekt…"
+            placeholder="Freitext: Aktenzeichen, Objekt, Ort…"
             aria-label="Freitextsuche"
             className="w-full h-9 pl-9 pr-8 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
           />
@@ -451,7 +457,7 @@ export function FilterBar({
               type="text"
               value={locationInput}
               onChange={(e) => setLocationInput(e.target.value)}
-              placeholder="Standort / PLZ (Entfernung)…"
+              placeholder="Standort / PLZ (nach Entfernung sortieren)…"
               aria-label="Standort oder PLZ für Entfernungssortierung"
               className="w-full h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
             />

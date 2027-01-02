@@ -279,7 +279,14 @@ def test_missing_db_graceful_handling(tmp_path: Path) -> None:
 
     listings = client.get("/api/listings")
     assert listings.status_code == 200
-    assert listings.json() == {"total": 0, "geocoded_count": 0, "items": []}
+    assert listings.json() == {
+        "total": 0,
+        "geocoded_count": 0,
+        "limit": None,
+        "offset": 0,
+        "has_more": False,
+        "items": [],
+    }
 
     filters = client.get("/api/filters")
     assert filters.status_code == 200

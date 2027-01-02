@@ -276,9 +276,11 @@ def query_listings(
     ref_lat: float | None = None,
     ref_lon: float | None = None,
     max_km: float | None = None,
+    limit: int | None = None,
+    offset: int = 0,
     sort: str = "termin_asc",
 ) -> ListingsResponse:
-    """Query listings with optional combinable filters, distance radius, and deterministic sorting."""
+    """Query listings with optional combinable filters, distance radius, pagination, and deterministic sorting."""
     if sort not in _VALID_SORT_OPTIONS:
         raise ValueError(f"Unsupported sort option: {sort}")
     if status not in ("active", "cancelled", "all"):
@@ -346,13 +348,28 @@ def query_listings(
         sql += " WHERE " + " AND ".join(conditions)
     sql += f" ORDER BY {SORT_CLAUSES.get(sort, SORT_CLAUSES['termin_asc'])}"
 
+    safe_offset = max(0, int(offset))
     try:
         with open_readonly_db(db_path) as conn:
             if conn is None:
-                return ListingsResponse(total=0, geocoded_count=0, items=[])
+                return ListingsResponse(
+                    total=0,
+                    geocoded_count=0,
+                    limit=limit,
+                    offset=safe_offset,
+                    has_more=False,
+                    items=[],
+                )
             rows = conn.execute(sql, params).fetchall()
     except sqlite3.OperationalError:
-        return ListingsResponse(total=0, geocoded_count=0, items=[])
+        return ListingsResponse(
+            total=0,
+            geocoded_count=0,
+            limit=limit,
+            offset=safe_offset,
+            has_more=False,
+            items=[],
+        )
 
     items = [_row_to_summary(row) for row in rows]
 
@@ -390,13 +407,23 @@ def query_listings(
                 )
             )
 
+    total = len(items)
     geocoded_count = sum(
         1 for item in items if item.lat is not None and item.lon is not None
     )
+    if limit is not None:
+        page_items = items[safe_offset : safe_offset + limit]
+    else:
+        page_items = items[safe_offset:]
+    has_more = (safe_offset + len(page_items)) < total
+
     return ListingsResponse(
-        total=len(items),
+        total=total,
         geocoded_count=geocoded_count,
-        items=items,
+        limit=limit,
+        offset=safe_offset,
+        has_more=has_more,
+        items=page_items,
     )
 
 
