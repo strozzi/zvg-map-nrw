@@ -296,6 +296,8 @@ export function App() {
             fitBoundsToken={fitBoundsToken}
             selectionSource={selectionSource}
             isVisible={mobileView === 'map'}
+            refLocation={filters.refLocation}
+            maxKm={filters.maxKm}
           />
         </section>
       </main>

@@ -15,7 +15,16 @@ export type SortOption =
   | 'termin_desc'
   | 'value_asc'
   | 'value_desc'
-  | 'updated_desc';
+  | 'updated_desc'
+  | 'distance_asc'
+  | 'distance_desc';
+
+export interface ReferenceLocation {
+  query: string;
+  label: string;
+  lat: number;
+  lon: number;
+}
 
 export type DocType =
   | 'bekanntmachung'
@@ -44,6 +53,7 @@ export interface ListingSummary {
   wertgrenzen_weggefallen: boolean;
   lat: number | null;
   lon: number | null;
+  distance_km?: number | null;
   geocode_status: string;
   doc_count: number;
   has_photos: boolean;
@@ -137,6 +147,8 @@ export interface FilterState {
   maxValue: string;
   status: StatusFilter;
   sort: SortOption;
+  refLocation: ReferenceLocation | null;
+  maxKm: string;
 }
 
 export const INITIAL_FILTER_STATE: FilterState = {
@@ -149,4 +161,6 @@ export const INITIAL_FILTER_STATE: FilterState = {
   maxValue: '',
   status: 'active',
   sort: 'termin_asc',
+  refLocation: null,
+  maxKm: '',
 };

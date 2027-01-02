@@ -12,6 +12,8 @@ DEFAULT_OSM_TILE_URL_TEMPLATE = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 DEFAULT_OSM_TILE_USER_AGENT = "ZVG-Map-NRW/1.0 (+https://github.com/strozzi/zvg-map-nrw)"
 DEFAULT_TILE_CACHE_TTL_DAYS = 30
 DEFAULT_TILE_REQUEST_TIMEOUT = 10.0
+DEFAULT_NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+DEFAULT_NOMINATIM_TIMEOUT = 10.0
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,9 @@ class Settings:
     osm_tile_user_agent: str
     tile_cache_ttl_days: int
     tile_request_timeout: float
+    nominatim_url: str = DEFAULT_NOMINATIM_URL
+    nominatim_user_agent: str = DEFAULT_OSM_TILE_USER_AGENT
+    nominatim_timeout: float = DEFAULT_NOMINATIM_TIMEOUT
 
 
 def load_settings() -> Settings:
@@ -44,6 +49,11 @@ def load_settings() -> Settings:
     tile_request_timeout = float(
         os.environ.get("TILE_REQUEST_TIMEOUT", str(DEFAULT_TILE_REQUEST_TIMEOUT))
     )
+    nominatim_url = os.environ.get("NOMINATIM_URL", DEFAULT_NOMINATIM_URL)
+    nominatim_user_agent = os.environ.get("NOMINATIM_USER_AGENT", osm_tile_user_agent)
+    nominatim_timeout = float(
+        os.environ.get("NOMINATIM_TIMEOUT", str(DEFAULT_NOMINATIM_TIMEOUT))
+    )
 
     return Settings(
         data_dir=data_dir,
@@ -54,4 +64,7 @@ def load_settings() -> Settings:
         osm_tile_user_agent=osm_tile_user_agent,
         tile_cache_ttl_days=tile_cache_ttl_days,
         tile_request_timeout=tile_request_timeout,
+        nominatim_url=nominatim_url,
+        nominatim_user_agent=nominatim_user_agent,
+        nominatim_timeout=nominatim_timeout,
     )

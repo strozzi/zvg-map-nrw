@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet.markercluster';
 import { ChevronDown, ChevronUp, LocateFixed } from 'lucide-react';
-import type { ListingSummary } from '../types';
+import type { ListingSummary, ReferenceLocation } from '../types';
 import {
   CATEGORY_ORDER,
   formatEur,
@@ -24,6 +24,19 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function createReferencePinIcon(): L.DivIcon {
+  return L.divIcon({
+    className: 'zvg-ref-marker',
+    html: `<svg width="28" height="36" viewBox="0 0 28 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M14 1C6.82 1 1 6.82 1 14c0 9.4 13 21 13 21s13-11.6 13-21C27 6.82 21.18 1 14 1z" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+      <circle cx="14" cy="14" r="5" fill="#ffffff"/>
+    </svg>`,
+    iconSize: [28, 36],
+    iconAnchor: [14, 35],
+    tooltipAnchor: [0, -30],
+  });
+}
+
 interface MapViewProps {
   listings: ListingSummary[];
   selectedId: string | null;
@@ -31,6 +44,8 @@ interface MapViewProps {
   fitBoundsToken: number;
   selectionSource: 'list' | 'map' | null;
   isVisible: boolean;
+  refLocation?: ReferenceLocation | null;
+  maxKm?: string;
 }
 
 export function MapView({
@@ -40,11 +55,15 @@ export function MapView({
   fitBoundsToken,
   selectionSource,
   isVisible,
+  refLocation = null,
+  maxKm = '',
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
   const markersRef = useRef<Map<string, L.Marker>>(new Map());
+  const refMarkerRef = useRef<L.Marker | null>(null);
+  const refCircleRef = useRef<L.Circle | null>(null);
   const listingsByIdRef = useRef<Map<string, ListingSummary>>(new Map());
   const prevSelectedIdRef = useRef<string | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -96,6 +115,10 @@ export function MapView({
     clusterRef.current = clusterGroup;
 
     return () => {
+      refMarkerRef.current?.remove();
+      refCircleRef.current?.remove();
+      refMarkerRef.current = null;
+      refCircleRef.current = null;
       map.remove();
       mapRef.current = null;
       clusterRef.current = null;
@@ -111,6 +134,52 @@ export function MapView({
     }, 60);
     return () => window.clearTimeout(timer);
   }, [isVisible]);
+
+  // Render reference location marker and optional radius circle (zero external assets)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    refMarkerRef.current?.remove();
+    refCircleRef.current?.remove();
+    refMarkerRef.current = null;
+    refCircleRef.current = null;
+
+    if (!refLocation || !hasValidCoordinates(refLocation.lat, refLocation.lon)) {
+      return;
+    }
+
+    const marker = L.marker([refLocation.lat, refLocation.lon], {
+      icon: createReferencePinIcon(),
+      zIndexOffset: 1500,
+    })
+      .bindTooltip(`Standort: ${escapeHtml(refLocation.label)}`, {
+        direction: 'top',
+        className: 'zvg-tooltip',
+      })
+      .addTo(map);
+    refMarkerRef.current = marker;
+
+    const km = Number(maxKm);
+    if (maxKm && Number.isFinite(km) && km > 0) {
+      refCircleRef.current = L.circle([refLocation.lat, refLocation.lon], {
+        radius: km * 1000,
+        color: '#2563eb',
+        weight: 1.5,
+        opacity: 0.65,
+        fillColor: '#3b82f6',
+        fillOpacity: 0.08,
+        interactive: false,
+      }).addTo(map);
+    }
+
+    return () => {
+      refMarkerRef.current?.remove();
+      refCircleRef.current?.remove();
+      refMarkerRef.current = null;
+      refCircleRef.current = null;
+    };
+  }, [refLocation, maxKm]);
 
   // Rebuild markers when listings array changes
   useEffect(() => {
@@ -178,6 +247,9 @@ export function MapView({
       if (hasValidCoordinates(item.lat, item.lon)) {
         coords.push([item.lat!, item.lon!]);
       }
+    }
+    if (refLocation && hasValidCoordinates(refLocation.lat, refLocation.lon)) {
+      coords.push([refLocation.lat, refLocation.lon]);
     }
 
     if (coords.length === 0) {

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -9,6 +11,14 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     db_ready: bool
     listing_count: int
+
+
+class GeocodeResult(BaseModel):
+    query: str
+    label: str
+    lat: float
+    lon: float
+    source: Literal["local_cache", "local_listings", "nominatim"]
 
 
 class ListingSummary(BaseModel):
@@ -31,6 +41,7 @@ class ListingSummary(BaseModel):
     wertgrenzen_weggefallen: bool
     lat: float | None = None
     lon: float | None = None
+    distance_km: float | None = None
     geocode_status: str
     doc_count: int = 0
     has_photos: bool = False

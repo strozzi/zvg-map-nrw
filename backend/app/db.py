@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import math
+import re
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -152,6 +155,112 @@ def get_health_status(db_path: Path) -> dict[str, object]:
         }
 
 
+_PLZ_RE = re.compile(r"^\d{5}$")
+_VALID_SORT_OPTIONS = frozenset(
+    (*SORT_CLAUSES.keys(), "distance_asc", "distance_desc")
+)
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance between two WGS-84 points in kilometers."""
+    radius_km = 6371.0088
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    d_phi = math.radians(lat2 - lat1)
+    d_lambda = math.radians(lon2 - lon1)
+    a = (
+        math.sin(d_phi / 2.0) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2.0) ** 2
+    )
+    return 2.0 * radius_km * math.asin(min(1.0, math.sqrt(a)))
+
+
+def lookup_local_geocode(
+    db_path: Path, query: str
+) -> tuple[float, float, str, str] | None:
+    """Resolve a query against read-only SQLite geocode_cache or listings PLZ/ort averages."""
+    q_clean = query.strip()
+    if not q_clean:
+        return None
+    norm = re.sub(r"\s+", " ", q_clean.lower())
+    candidates = [norm]
+    if not norm.endswith(", deutschland"):
+        candidates.append(f"{norm}, deutschland")
+    hashes = [hashlib.sha256(c.encode("utf-8")).hexdigest() for c in candidates]
+
+    try:
+        with open_readonly_db(db_path) as conn:
+            if conn is None:
+                return None
+
+            # 1. Exact SHA-256 lookup in scraper's geocode_cache
+            placeholders = ", ".join("?" for _ in hashes)
+            row = conn.execute(
+                f"""
+                SELECT lat, lon, display_name, query_text
+                FROM geocode_cache
+                WHERE query_hash IN ({placeholders})
+                  AND status = 'ok'
+                  AND lat IS NOT NULL
+                  AND lon IS NOT NULL
+                LIMIT 1
+                """,
+                hashes,
+            ).fetchone()
+            if row is not None:
+                display = str(row["display_name"] or row["query_text"] or q_clean)
+                short_label = (
+                    ", ".join(
+                        part.strip()
+                        for part in display.split(",")[:3]
+                        if part.strip()
+                    )
+                    or q_clean
+                )
+                return (float(row["lat"]), float(row["lon"]), short_label, "local_cache")
+
+            # 2. Local listings average for 5-digit PLZ or exact city name
+            if _PLZ_RE.match(q_clean):
+                avg_row = conn.execute(
+                    """
+                    SELECT AVG(lat) AS avg_lat, AVG(lon) AS avg_lon, MIN(ort) AS ort_name
+                    FROM listings
+                    WHERE plz = ? AND lat IS NOT NULL AND lon IS NOT NULL
+                    """,
+                    (q_clean,),
+                ).fetchone()
+                if avg_row is not None and avg_row["avg_lat"] is not None:
+                    ort_name = str(avg_row["ort_name"] or "").strip()
+                    label = f"{q_clean} {ort_name}".strip()
+                    return (
+                        float(avg_row["avg_lat"]),
+                        float(avg_row["avg_lon"]),
+                        label,
+                        "local_listings",
+                    )
+            else:
+                avg_row = conn.execute(
+                    """
+                    SELECT AVG(lat) AS avg_lat, AVG(lon) AS avg_lon, MIN(ort) AS ort_name
+                    FROM listings
+                    WHERE LOWER(ort) = ? AND lat IS NOT NULL AND lon IS NOT NULL
+                    """,
+                    (norm,),
+                ).fetchone()
+                if avg_row is not None and avg_row["avg_lat"] is not None:
+                    label = str(avg_row["ort_name"] or q_clean).strip()
+                    return (
+                        float(avg_row["avg_lat"]),
+                        float(avg_row["avg_lon"]),
+                        label,
+                        "local_listings",
+                    )
+    except sqlite3.OperationalError:
+        return None
+
+    return None
+
+
 def query_listings(
     db_path: Path,
     *,
@@ -164,10 +273,13 @@ def query_listings(
     status: str = "active",
     land_abk: str | None = None,
     q: str | None = None,
+    ref_lat: float | None = None,
+    ref_lon: float | None = None,
+    max_km: float | None = None,
     sort: str = "termin_asc",
 ) -> ListingsResponse:
-    """Query listings with optional combinable filters and deterministic sorting."""
-    if sort not in SORT_CLAUSES:
+    """Query listings with optional combinable filters, distance radius, and deterministic sorting."""
+    if sort not in _VALID_SORT_OPTIONS:
         raise ValueError(f"Unsupported sort option: {sort}")
     if status not in ("active", "cancelled", "all"):
         raise ValueError(f"Unsupported status option: {status}")
@@ -232,7 +344,7 @@ def query_listings(
     sql = _LISTING_WITH_DOCS_SQL
     if conditions:
         sql += " WHERE " + " AND ".join(conditions)
-    sql += f" ORDER BY {SORT_CLAUSES[sort]}"
+    sql += f" ORDER BY {SORT_CLAUSES.get(sort, SORT_CLAUSES['termin_asc'])}"
 
     try:
         with open_readonly_db(db_path) as conn:
@@ -243,6 +355,41 @@ def query_listings(
         return ListingsResponse(total=0, geocoded_count=0, items=[])
 
     items = [_row_to_summary(row) for row in rows]
+
+    if ref_lat is not None and ref_lon is not None:
+        enriched: list[ListingSummary] = []
+        for item in items:
+            if item.lat is not None and item.lon is not None:
+                dist = round(haversine_km(ref_lat, ref_lon, item.lat, item.lon), 1)
+                enriched.append(item.model_copy(update={"distance_km": dist}))
+            else:
+                enriched.append(item)
+        items = enriched
+
+        if max_km is not None:
+            items = [
+                item
+                for item in items
+                if item.distance_km is not None and item.distance_km <= max_km
+            ]
+
+        if sort == "distance_asc":
+            items.sort(
+                key=lambda item: (
+                    item.distance_km is None,
+                    item.distance_km if item.distance_km is not None else float("inf"),
+                    item.id,
+                )
+            )
+        elif sort == "distance_desc":
+            items.sort(
+                key=lambda item: (
+                    item.distance_km is None,
+                    -(item.distance_km if item.distance_km is not None else -1.0),
+                    item.id,
+                )
+            )
+
     geocoded_count = sum(
         1 for item in items if item.lat is not None and item.lon is not None
     )

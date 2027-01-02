@@ -77,9 +77,10 @@ zvg-map-nrw/
 │   │   │   ├── health.py
 │   │   │   ├── listings.py
 │   │   │   ├── documents.py      # Zustandsloser On-Demand-Stream-Proxy (Referer-Header, 0 Disk)
+│   │   │   ├── geocode.py        # DSGVO-Standortsuche (LRU -> Read-Only SQLite -> Nominatim)
 │   │   │   └── tiles.py
 │   │   └── main.py           # FastAPI App, Security-Header & Static-Serving
-│   └── tests/                # 17 pytest-Tests (inkl. test_documents.py)
+│   └── tests/                # 21 pytest-Tests (inkl. test_documents.py, test_geocode.py)
 ├── frontend/
 │   ├── package.json
 │   ├── package-lock.json
@@ -139,7 +140,9 @@ Query-Parameter (alle optional und frei kombinierbar):
 - `status`: `active` (Standard), `cancelled`, `all`
 - `land_abk`: Bundesland-Kürzel (z. B. `nw`)
 - `q`: Freitextsuche (Amtsgericht, Aktenzeichen, Objektart, Beschreibung, Adresse, Ort, PLZ)
-- `sort`: `termin_asc` (Standard), `termin_desc`, `value_asc`, `value_desc`, `updated_desc`
+- `ref_lat`, `ref_lon`: Optionale Referenzkoordinaten (WGS-84) für Luftlinien-Berechnung (`distance_km`)
+- `max_km`: Optionaler Umkreisfilter in Kilometern (`0 < max_km <= 1000`, erfordert `ref_lat`/`ref_lon`)
+- `sort`: `termin_asc` (Standard), `termin_desc`, `value_asc`, `value_desc`, `updated_desc`, `distance_asc`, `distance_desc`
 
 Antwort:
 ```json
@@ -167,6 +170,7 @@ Antwort:
       "wertgrenzen_weggefallen": true,
       "lat": 51.263,
       "lon": 6.391,
+      "distance_km": 12.4,
       "geocode_status": "ok",
       "doc_count": 3,
       "has_photos": false,
@@ -176,6 +180,12 @@ Antwort:
   ]
 }
 ```
+
+### `GET /api/geocode?q=<adresse|plz|ort>`
+DSGVO-konforme Standortauflösung für die Entfernungs- und Umkreissuche (`sqlite.db` bleibt strikt `mode=ro`):
+- Lookup-Reihenfolge: (1) In-Memory-LRU-Cache (max. 128 Einträge) → (2) lokaler SHA-256-Treffer in `geocode_cache` → (3) Durchschnittskoordinaten aus `listings` (5-stellige PLZ oder exakter Ortsname) → (4) serverseitiger Nominatim-Fallback (`countrycodes=de`, `User-Agent`, Rate-Limit ≥ 1,05 s, ohne Weiterleitung von Client-IP/Cookies).
+- Antwort: `{ "query": "40213", "label": "40213 Düsseldorf", "lat": 51.2277, "lon": 6.7735, "source": "local_cache|local_listings|nominatim" }`.
+- Fehler: `HTTP 404` (nicht gefunden), `HTTP 502` (Upstream nicht erreichbar).
 
 ### `GET /api/listings/{listing_id}`
 Liefert sämtliche Felder des Objekts (`beschreibung`, `grundbuch`, `art_der_versteigerung`, `ort_der_versteigerung`, `hinweis`, `grenze_50_eur`, `grenze_70_eur`) sowie die Dokument-Liste (Stream-URL + Original-`external_url`):

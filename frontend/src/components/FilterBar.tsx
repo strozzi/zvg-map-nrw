@@ -6,11 +6,14 @@ import {
   Check,
   ChevronDown,
   Euro,
+  Loader2,
+  MapPin,
   RotateCcw,
   Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { geocodeLocation } from '../api';
 import type {
   FilterOption,
   FilterState,
@@ -29,12 +32,22 @@ interface FilterBarProps {
   onReset: () => void;
 }
 
-const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+const SORT_OPTIONS: { value: SortOption; label: string; requiresLocation?: boolean }[] = [
   { value: 'termin_asc', label: 'Termin ↑' },
   { value: 'termin_desc', label: 'Termin ↓' },
+  { value: 'distance_asc', label: 'Entfernung ↑', requiresLocation: true },
+  { value: 'distance_desc', label: 'Entfernung ↓', requiresLocation: true },
   { value: 'value_asc', label: 'Wert ↑' },
   { value: 'value_desc', label: 'Wert ↓' },
   { value: 'updated_desc', label: 'Aktualisiert' },
+];
+
+const RADIUS_OPTIONS = [
+  { value: '', label: 'Alle km' },
+  { value: '10', label: '10 km' },
+  { value: '25', label: '25 km' },
+  { value: '50', label: '50 km' },
+  { value: '100', label: '100 km' },
 ];
 
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
@@ -52,7 +65,16 @@ export function FilterBar({
   const [courtOpen, setCourtOpen] = useState(false);
   const [courtQuery, setCourtQuery] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [locationInput, setLocationInput] = useState('');
+  const [geocoding, setGeocoding] = useState(false);
+  const [geocodeError, setGeocodeError] = useState<string | null>(null);
   const courtDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!filters.refLocation) {
+      setGeocodeError(null);
+    }
+  }, [filters.refLocation]);
 
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
@@ -101,13 +123,60 @@ export function FilterBar({
     filters.dateTo !== '' ||
     filters.minValue !== '' ||
     filters.maxValue !== '' ||
-    filters.status !== INITIAL_FILTER_STATE.status;
+    filters.status !== INITIAL_FILTER_STATE.status ||
+    filters.refLocation !== null ||
+    filters.maxKm !== '';
 
   const advancedCount =
     (filters.dateFrom ? 1 : 0) +
     (filters.dateTo ? 1 : 0) +
     (filters.minValue ? 1 : 0) +
     (filters.maxValue ? 1 : 0);
+
+  async function handleLocationSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    const query = locationInput.trim();
+    if (query.length < 2) {
+      setGeocodeError('Bitte mindestens 2 Zeichen eingeben.');
+      return;
+    }
+    setGeocoding(true);
+    setGeocodeError(null);
+    try {
+      const loc = await geocodeLocation(query);
+      onChange({
+        ...filters,
+        refLocation: {
+          query: loc.query,
+          label: loc.label,
+          lat: loc.lat,
+          lon: loc.lon,
+        },
+        sort: 'distance_asc',
+      });
+    } catch (err: unknown) {
+      setGeocodeError(
+        err instanceof Error ? err.message : 'Standort nicht gefunden.',
+      );
+    } finally {
+      setGeocoding(false);
+    }
+  }
+
+  function handleClearLocation() {
+    setLocationInput('');
+    setGeocodeError(null);
+    const nextSort =
+      filters.sort === 'distance_asc' || filters.sort === 'distance_desc'
+        ? 'termin_asc'
+        : filters.sort;
+    onChange({
+      ...filters,
+      refLocation: null,
+      maxKm: '',
+      sort: nextSort,
+    });
+  }
 
   function toggleCourt(name: string) {
     const exists = filters.amtsgerichte.includes(name);
@@ -335,7 +404,11 @@ export function FilterBar({
             className="h-9 pl-8 pr-7 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 cursor-pointer appearance-none"
           >
             {SORT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
+              <option
+                key={opt.value}
+                value={opt.value}
+                disabled={Boolean(opt.requiresLocation && !filters.refLocation)}
+              >
                 {opt.label}
               </option>
             ))}
@@ -350,12 +423,88 @@ export function FilterBar({
         {hasActiveFilters && (
           <button
             type="button"
-            onClick={onReset}
+            onClick={() => {
+              setLocationInput('');
+              setGeocodeError(null);
+              onReset();
+            }}
             className="h-9 px-2.5 rounded-lg text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 inline-flex items-center gap-1 transition"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Zurücksetzen</span>
           </button>
+        )}
+      </div>
+
+      {/* Location / Proximity bar */}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <form
+          onSubmit={(e) => void handleLocationSubmit(e)}
+          className="flex items-center gap-1.5 flex-1 min-w-[240px] max-w-md"
+        >
+          <div className="relative flex-1">
+            <MapPin
+              className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={locationInput}
+              onChange={(e) => setLocationInput(e.target.value)}
+              placeholder="Standort / PLZ (Entfernung)…"
+              aria-label="Standort oder PLZ für Entfernungssortierung"
+              className="w-full h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={geocoding}
+            className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 disabled:opacity-60 inline-flex items-center gap-1 transition shrink-0"
+          >
+            {geocoding ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>Sortieren</span>
+          </button>
+        </form>
+
+        {filters.refLocation && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 h-8 pl-2.5 pr-1 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-medium text-indigo-800 max-w-[260px]">
+              <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{filters.refLocation.label}</span>
+              <button
+                type="button"
+                onClick={handleClearLocation}
+                className="p-1 rounded hover:bg-indigo-100 text-indigo-600 hover:text-indigo-900"
+                aria-label="Standort entfernen"
+                title="Standort entfernen"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </span>
+
+            <select
+              value={filters.maxKm}
+              onChange={(e) => onChange({ ...filters, maxKm: e.target.value })}
+              aria-label="Umkreis filtern"
+              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500 cursor-pointer"
+            >
+              {RADIUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {geocodeError && (
+          <span className="text-xs text-red-600 font-medium" role="alert">
+            {geocodeError}
+          </span>
         )}
       </div>
 

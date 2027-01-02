@@ -71,11 +71,13 @@
 │   │       ├── health.py               # GET /api/health
 │   │       ├── listings.py             # GET /api/listings, /api/listings/{id}, /api/filters
 │   │       ├── documents.py            # GET /api/documents/{doc_id} (On-Demand-Stream-Proxy, 0 Disk)
+│   │       ├── geocode.py              # GET /api/geocode (LRU -> Read-Only SQLite -> Nominatim)
 │   │       └── tiles.py                # GET /api/tiles/{z}/{x}/{y}.png (X-Tile-Cache: HIT|MISS|STALE)
 │   └── tests/
 │       ├── __init__.py
 │       ├── test_api.py                 # Read-Only, fehlende DB, Filter, 50/70%, Stream/ext. URLs, /api/docs 404, SPA
 │       ├── test_documents.py           # On-Demand-Stream-Proxy (PDF/JPEG-Sniff, Referer, SSRF, Error 502)
+│       ├── test_geocode.py             # Lokaler Cache, PLZ-Schnitt, Nominatim-Fallback, Haversine/Radius
 │       └── test_tiles.py               # Koordinaten, MISS->HIT, kein Header-Leak, STALE-Fallback
 ├── frontend/
 │   ├── package.json                    # Scripts: dev, build (tsc --noEmit && vite build), preview
@@ -121,7 +123,7 @@
 python3 -m venv .venv
 .venv/bin/pip install -r scraper/requirements.txt -r backend/requirements.txt
 
-# Alle Unit- & Integrationstests ausführen (Erwartung: 59 passed)
+# Alle Unit- & Integrationstests ausführen (Erwartung: 63 passed)
 .venv/bin/pytest -v scraper/tests backend/tests
 
 # Einzelne Test-Suites
@@ -263,3 +265,18 @@ Jede Laufzeitkonstante ist dokumentiert — keine undokumentierten Magic Values.
 6. **Immer vollständig abnahme- und übergabereif halten (verbindlich):**
    - `main` darf **niemals** in einem halbfertigen oder ungetesteten Zustand hinterlassen werden.
    - Vor jedem Abschluss/Merge müssen erfüllt sein: alle `pytest`-Tests grün, `scripts/dsgvo_audit.py` (`PASS`), `docker compose config -q` valide, Container `healthy` und Handover-Doku vollständig synchron.
+
+---
+
+## 6. Multi-Agenten-Zusammenarbeit (Hermes Agent + Antigravity / `agy`)
+
+- **GitHub als Single Source of Truth:** Alle Aufgaben laufen über GitHub Issues (`strozzi/zvg-map-nrw`) mit klaren Agenten-Labels:
+  - `agent:hermes` — Tickets für **Hermes Agent** (z. B. Betriebsaufgaben, kleinere isolierte Features).
+  - `agent:agy` — Tickets für **Antigravity (`agy`)** (z. B. Architektur-/Fullstack-Features, Cross-Reviews).
+- **Trennung Produktion vs. Entwicklung:**
+  - `/opt/stacks/zvg-map-nrw` bleibt das **reine Produktiv-Verzeichnis** (dort nach PR-Merge nur `git pull --ff-only && docker compose up -d --build`).
+  - Für Code-Änderungen nutzt **Hermes** einen **separaten Dev-Klon** (z. B. `~/dev/zvg-map-nrw`) und niemals direkt das laufende Stack-Verzeichnis.
+- **Branch- & Cross-Review-Pflicht:**
+  - Nie direkt auf `main` committen: immer Feature-Branch (`feat/issue-<nr>-<slug>` / `fix/...`) + PR mit `Closes #<nr>`.
+  - Ein Agent implementiert im PR, der andere (oder der QA-Check) prüft Diff, `pytest`, `tsc --noEmit` und `scripts/dsgvo_audit.py` und führt den Squash-Merge durch.
+  - Einstieg für Hermes: *„Lies zuerst `AGENTS.md`, `HANDOVER.md` und Issue `#<nr>` und halte dich an alle Regeln.“*
