@@ -161,8 +161,11 @@ export function DetailDrawer({
             </h3>
             <div className="grid grid-cols-3 gap-2.5">
               <div className="rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white p-3 shadow-md">
-                <span className="block text-[11px] font-medium text-white/85 mb-0.5">
+                <span className="block text-[11px] font-medium text-white/90">
                   Verkehrswert
+                </span>
+                <span className="block text-[10px] text-white/75 mb-1">
+                  Amtlicher Schätzwert
                 </span>
                 <span
                   className={`text-sm sm:text-base font-bold tabular-nums ${
@@ -174,8 +177,11 @@ export function DetailDrawer({
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-3">
-                <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
-                  50%-Grenze (5/10)
+                <span className="block text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                  50%-Grenze
+                </span>
+                <span className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
+                  Untergrenze im 1. Termin
                 </span>
                 <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                   {formatEur(item?.grenze_50_eur)}
@@ -183,8 +189,11 @@ export function DetailDrawer({
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-3">
-                <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
-                  70%-Grenze (7/10)
+                <span className="block text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                  70%-Grenze
+                </span>
+                <span className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
+                  Übliches Mindestgebot
                 </span>
                 <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                   {formatEur(item?.grenze_70_eur)}

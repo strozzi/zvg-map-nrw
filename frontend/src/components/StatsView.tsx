@@ -263,6 +263,9 @@ export function StatsView({
   const [courtMenuOpen, setCourtMenuOpen] = useState(false);
   const [courtQuery, setCourtQuery] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
+  const [showCharts, setShowCharts] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
   const courtPopoverRef = useRef<HTMLDivElement | null>(null);
 
   const effectiveParams = useMemo<StatsQueryParams>(
@@ -698,7 +701,8 @@ export function StatsView({
                 Statistiken &amp; Marktanalyse
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                100 % lokale Auswertung auf Basis der geladenen NRW-Verfahren
+                Wo gibt es viele oder günstige Zwangsversteigerungen? Alle Preise
+                basieren auf dem amtlichen Schätzwert.
               </p>
             </div>
 
@@ -720,7 +724,11 @@ export function StatsView({
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  {mode === 100 ? 'VW 100 %' : `${mode} %-Grenze`}
+                  {mode === 100
+                    ? 'Schätzwert (100 %)'
+                    : mode === 70
+                      ? 'Richtwert 70 %'
+                      : 'Untergrenze 50 %'}
                 </button>
               ))}
             </div>
@@ -940,7 +948,7 @@ export function StatsView({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      Aktive Verfahren &amp; Volumen
+                      Aktive Angebote
                     </p>
                     <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
                       {kpis ? kpis.active_count.toLocaleString('de-DE') : '—'}
@@ -968,7 +976,7 @@ export function StatsView({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      Median-Wert ({modeMeta.short})
+                      Typischer Preis (Median)
                     </p>
                     <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
                       {kpis ? formatEur(kpis.median_eur) : '—'}
@@ -992,7 +1000,7 @@ export function StatsView({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      Aufhebungsquote
+                      Abgesagte Termine
                     </p>
                     <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
                       {kpis
@@ -1020,7 +1028,7 @@ export function StatsView({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      Ø Vorlaufzeit
+                      Vorlauf bis Termin
                     </p>
                     <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
                       {kpis?.avg_lead_time_days != null
@@ -1051,8 +1059,40 @@ export function StatsView({
               onShowOnMap={onShowOnMap}
             />
 
-            {/* Rows 2–4: 6 Chart.js cards */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Collapsible Detail Charts section (open on desktop, collapsed on mobile) */}
+            <div className="space-y-3">
+              <button
+                type="button"
+                aria-expanded={showCharts}
+                onClick={() => setShowCharts((open) => !open)}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-violet-300 dark:hover:border-violet-700 transition text-left"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <BarChart3
+                    className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <span className="block text-sm font-bold text-slate-900 dark:text-white">
+                      Detail-Diagramme &amp; Markttrends
+                    </span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                      {showCharts
+                        ? '6 Detail-Diagramme ausblenden'
+                        : '6 Detail-Diagramme anzeigen (Regionen, Preisverteilung, Trend)'}
+                    </span>
+                  </div>
+                </div>
+                <ChevronDown
+                  className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
+                    showCharts ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showCharts && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Row 2 left: Density per 100k */}
               <ChartCard
                 title="Auktionen pro 100.000 Einwohner"
@@ -1164,6 +1204,8 @@ export function StatsView({
                   }
                 />
               </ChartCard>
+                </div>
+              )}
             </div>
           </>
         )}
