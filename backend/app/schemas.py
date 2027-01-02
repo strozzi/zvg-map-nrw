@@ -45,6 +45,8 @@ class ListingSummary(BaseModel):
     geocode_status: str
     doc_count: int = 0
     has_photos: bool = False
+    first_seen_at: str | None = None
+    is_new_today: bool = False
     source_url: str
     updated_at: str
 
@@ -78,7 +80,6 @@ class ListingDetail(ListingSummary):
     ort_der_versteigerung: str | None = None
     hinweis: str | None = None
     portal_updated_at: str | None = None
-    first_seen_at: str | None = None
     last_seen_at: str | None = None
     documents: list[DocumentOut] = Field(default_factory=list)
 
@@ -131,4 +132,6 @@ class FiltersResponse(BaseModel):
     status_counts: StatusCounts
     value_range: ValueRange
     date_range: DateRange
+    new_today_count: int = 0
+    new_today_since: str | None = None
     last_scrape_run: ScrapeRunOut | None = None

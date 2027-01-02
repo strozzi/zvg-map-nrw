@@ -96,6 +96,9 @@ export function buildListingsQuery(
   if (typeof pagination?.offset === 'number' && pagination.offset > 0) {
     params.set('offset', String(pagination.offset));
   }
+  if (filters.newToday) {
+    params.set('new_today', 'true');
+  }
 
   params.set('status', filters.status);
   params.set('sort', filters.sort);

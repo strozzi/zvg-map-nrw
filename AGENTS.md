@@ -123,7 +123,7 @@
 python3 -m venv .venv
 .venv/bin/pip install -r scraper/requirements.txt -r backend/requirements.txt
 
-# Alle Unit- & Integrationstests ausführen (Erwartung: 64 passed)
+# Alle Unit- & Integrationstests ausführen (Erwartung: 65 passed)
 .venv/bin/pytest -v scraper/tests backend/tests
 
 # Einzelne Test-Suites

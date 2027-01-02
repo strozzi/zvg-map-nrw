@@ -125,7 +125,8 @@ export function FilterBar({
     filters.maxValue !== '' ||
     filters.status !== INITIAL_FILTER_STATE.status ||
     filters.refLocation !== null ||
-    filters.maxKm !== '';
+    filters.maxKm !== '' ||
+    filters.newToday;
 
   const advancedCount =
     (filters.dateFrom ? 1 : 0) +

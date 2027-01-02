@@ -8,9 +8,11 @@ import re
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 from urllib.parse import quote
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .schemas import (
     AmtsgerichtFilter,
@@ -100,9 +102,25 @@ def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def _row_to_summary(row: sqlite3.Row) -> ListingSummary:
+def _today_bounds_utc() -> tuple[str, str]:
+    """Return (YYYY-MM-DD local date, YYYY-MM-DDTHH:MM:SSZ UTC start of today)."""
+    try:
+        tz = ZoneInfo("Europe/Berlin")
+    except ZoneInfoNotFoundError:
+        tz = timezone.utc  # type: ignore[assignment]
+    now_local = datetime.now(tz)
+    midnight_local = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+    midnight_utc = midnight_local.astimezone(timezone.utc)
+    return (
+        now_local.strftime("%Y-%m-%d"),
+        midnight_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+
+
+def _row_to_summary(row: sqlite3.Row, today_start_utc: str) -> ListingSummary:
     verkehrswert = row["verkehrswert_eur"]
     grenze_50, grenze_70 = compute_limits(verkehrswert)
+    first_seen = row["first_seen_at"]
     return ListingSummary(
         id=row["id"],
         zvg_id=row["zvg_id"],
@@ -126,6 +144,8 @@ def _row_to_summary(row: sqlite3.Row) -> ListingSummary:
         geocode_status=row["geocode_status"],
         doc_count=int(row["doc_count"]),
         has_photos=bool(row["has_photos"]),
+        first_seen_at=first_seen,
+        is_new_today=bool(first_seen and str(first_seen) >= today_start_utc),
         source_url=row["source_url"],
         updated_at=row["updated_at"],
     )
@@ -278,6 +298,7 @@ def query_listings(
     max_km: float | None = None,
     limit: int | None = None,
     offset: int = 0,
+    new_today: bool = False,
     sort: str = "termin_asc",
 ) -> ListingsResponse:
     """Query listings with optional combinable filters, distance radius, pagination, and deterministic sorting."""
@@ -286,12 +307,18 @@ def query_listings(
     if status not in ("active", "cancelled", "all"):
         raise ValueError(f"Unsupported status option: {status}")
 
+    _, today_start_utc = _today_bounds_utc()
+
     conditions: list[str] = []
     params: list[object] = []
 
     if status in ("active", "cancelled"):
         conditions.append("l.status = ?")
         params.append(status)
+
+    if new_today:
+        conditions.append("l.first_seen_at >= ?")
+        params.append(today_start_utc)
 
     if land_abk:
         conditions.append("LOWER(l.land_abk) = LOWER(?)")
@@ -371,7 +398,7 @@ def query_listings(
             items=[],
         )
 
-    items = [_row_to_summary(row) for row in rows]
+    items = [_row_to_summary(row, today_start_utc) for row in rows]
 
     if ref_lat is not None and ref_lon is not None:
         enriched: list[ListingSummary] = []
@@ -570,7 +597,8 @@ def get_listing_detail(db_path: Path, listing_id: str) -> ListingDetail | None:
     except sqlite3.OperationalError:
         return None
 
-    summary = _row_to_summary(row)
+    _, today_start_utc = _today_bounds_utc()
+    summary = _row_to_summary(row, today_start_utc)
 
     return ListingDetail(
         **summary.model_dump(),
@@ -583,7 +611,6 @@ def get_listing_detail(db_path: Path, listing_id: str) -> ListingDetail | None:
         ort_der_versteigerung=row["ort_der_versteigerung"],
         hinweis=row["hinweis"],
         portal_updated_at=row["portal_updated_at"],
-        first_seen_at=row["first_seen_at"],
         last_seen_at=row["last_seen_at"],
         documents=documents,
     )
@@ -591,12 +618,15 @@ def get_listing_detail(db_path: Path, listing_id: str) -> ListingDetail | None:
 
 def get_filters(db_path: Path) -> FiltersResponse:
     """Build dynamic filter metadata, counts, value/date ranges, and last scrape run."""
+    today_date_iso, today_start_utc = _today_bounds_utc()
     empty = FiltersResponse(
         amtsgerichte=[],
         kategorien=[],
         status_counts=StatusCounts(),
         value_range=ValueRange(),
         date_range=DateRange(),
+        new_today_count=0,
+        new_today_since=today_date_iso,
         last_scrape_run=None,
     )
 
@@ -645,6 +675,15 @@ def get_filters(db_path: Path) -> FiltersResponse:
                 """
             ).fetchone()
 
+            new_today_row = conn.execute(
+                """
+                SELECT COUNT(*) AS cnt
+                FROM listings
+                WHERE status = 'active' AND first_seen_at >= ?
+                """,
+                (today_start_utc,),
+            ).fetchone()
+
             try:
                 run_cols = {
                     str(r["name"])
@@ -687,6 +726,7 @@ def get_filters(db_path: Path) -> FiltersResponse:
     active_count = status_map.get("active", 0)
     cancelled_count = status_map.get("cancelled", 0)
     total_count = sum(status_map.values())
+    new_today_count = int(new_today_row["cnt"]) if new_today_row else 0
 
     last_scrape_run = (
         ScrapeRunOut(
@@ -723,5 +763,7 @@ def get_filters(db_path: Path) -> FiltersResponse:
             min=date_row["min_date"] if date_row else None,
             max=date_row["max_date"] if date_row else None,
         ),
+        new_today_count=new_today_count,
+        new_today_since=today_date_iso,
         last_scrape_run=last_scrape_run,
     )

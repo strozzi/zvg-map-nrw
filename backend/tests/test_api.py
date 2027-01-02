@@ -482,3 +482,34 @@ def test_spa_static_serving_and_fallback(tmp_path: Path) -> None:
     api_missing = client.get("/api/does-not-exist")
     assert api_missing.status_code == 404
     assert "ZVG SPA" not in api_missing.text
+
+
+def test_new_today_filter_and_count(tmp_path: Path) -> None:
+    from datetime import datetime, timezone
+
+    settings = _make_settings(tmp_path)
+    _seed_db(settings.db_path)
+
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    conn = sqlite3.connect(settings.db_path)
+    conn.execute(
+        "UPDATE listings SET first_seen_at = ? WHERE id = 'nw:1001'",
+        (now_iso,),
+    )
+    conn.execute(
+        "UPDATE listings SET first_seen_at = '2020-01-01T00:00:00Z' WHERE id != 'nw:1001'"
+    )
+    conn.commit()
+    conn.close()
+
+    client = TestClient(create_app(settings))
+    filters_data = client.get("/api/filters").json()
+    assert filters_data["new_today_count"] == 1
+    assert filters_data["new_today_since"] is not None
+
+    res = client.get("/api/listings", params={"new_today": "true"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] == 1
+    assert body["items"][0]["id"] == "nw:1001"
+    assert body["items"][0]["is_new_today"] is True

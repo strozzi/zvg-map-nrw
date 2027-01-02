@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Inbox, Loader2, MapPin, RefreshCw } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Inbox,
+  Loader2,
+  MapPin,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
 import {
   fetchFilters,
   fetchListingDetail,
@@ -76,16 +84,27 @@ export function App() {
   const isInitialLoadRef = useRef(true);
   const requestGenRef = useRef(0);
 
-  // Load dynamic filter metadata once
+  // Load dynamic filter metadata and poll every 60s while tab is visible
   useEffect(() => {
     const controller = new AbortController();
-    fetchFilters(controller.signal)
-      .then((data) => setFilterOptions(data))
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        // Filter bar degrades gracefully if metadata fails
-      });
-    return () => controller.abort();
+    const load = () => {
+      fetchFilters(controller.signal)
+        .then((data) => setFilterOptions(data))
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+          // Filter bar degrades gracefully if metadata fails
+        });
+    };
+    load();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        load();
+      }
+    }, 60_000);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+    };
   }, []);
 
   // Load first page (25 items) whenever effectiveFilters change
@@ -240,6 +259,19 @@ export function App() {
     setFilters(INITIAL_FILTER_STATE);
   }, []);
 
+  const newTodayCount = filterOptions?.new_today_count ?? 0;
+
+  const handleToggleNewToday = useCallback(() => {
+    setFilters((prev) => {
+      const activating = !prev.newToday;
+      if (activating) {
+        return { ...INITIAL_FILTER_STATE, newToday: true };
+      }
+      return { ...prev, newToday: false };
+    });
+    setMobileView('list');
+  }, []);
+
   const selectedSummary = useMemo(
     () => listings.find((item) => item.id === selectedId) ?? null,
     [listings, selectedId],
@@ -265,6 +297,9 @@ export function App() {
         mobileView={mobileView}
         onMobileViewChange={setMobileView}
         isLoading={isLoading}
+        newTodayCount={newTodayCount}
+        newTodayActive={filters.newToday}
+        onToggleNewToday={handleToggleNewToday}
       />
 
       <FilterBar
@@ -300,6 +335,55 @@ export function App() {
             ref={listScrollRef}
             className="flex-1 overflow-y-auto zvg-scroll p-3 space-y-2.5"
           >
+            {/* Touch-friendly New Today Notification Banner */}
+            {newTodayCount > 0 && !filters.newToday && (
+              <button
+                type="button"
+                onClick={handleToggleNewToday}
+                className="w-full text-left rounded-xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-indigo-50/70 p-3 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all group flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 relative shadow-sm">
+                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                    <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5" aria-hidden="true">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-300 border border-white" />
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                      {newTodayCount} neue{' '}
+                      {newTodayCount === 1 ? 'Auktion' : 'Auktionen'} heute
+                    </p>
+                    <p className="text-[11px] text-slate-600 truncate">
+                      Frisch von zvg-portal.de eingelesen
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white text-emerald-700 border border-emerald-200 text-xs font-semibold shrink-0 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600 transition-colors">
+                  Anzeigen
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </button>
+            )}
+
+            {filters.newToday && (
+              <div className="rounded-xl border border-emerald-300 bg-emerald-50/90 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 min-w-0 text-emerald-900">
+                  <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                  <span className="text-xs font-semibold truncate">
+                    Zeige neue Auktionen von heute ({total})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleNewToday}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition shrink-0"
+                >
+                  Alle anzeigen
+                </button>
+              </div>
+            )}
             {isLoading && listings.length === 0 ? (
               <div className="py-16 flex flex-col items-center justify-center text-slate-500 gap-2">
                 <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
