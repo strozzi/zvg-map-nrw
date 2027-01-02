@@ -32,15 +32,18 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 | [#42](https://github.com/strozzi/zvg-map-nrw/issues/42) | `CLOSED` | [#43](https://github.com/strozzi/zvg-map-nrw/pull/43) | Alle gefilterten geokodierten Auktionen auf der Karte laden (`GET /api/listings?geocoded_only=true`, 25er-Pagination nur für Listenansicht, verzögertes `fitBounds` auf Mobil-Tab-Wechsel) |
 | [#44](https://github.com/strozzi/zvg-map-nrw/issues/44) | `CLOSED` | [#45](https://github.com/strozzi/zvg-map-nrw/pull/45) | Einheitliches `SettingsDrawer`-Menü mit allen 10 lokalen Voreinstellungen (Standard-Amtsgerichte, Standard-Standort [überschreibt Amtsgerichte], Objektarten, Budget, Status/Sort, Mobil-Defaults, Reset-Verhalten, integrierter Sync, Werkseinstellungen, Hell/Dunkel/System-Modus) |
 | [#46](https://github.com/strozzi/zvg-map-nrw/issues/46) | `CLOSED` | [#47](https://github.com/strozzi/zvg-map-nrw/pull/47) | UI-Rebranding auf **ImmoHammer** (`Gavel`-Icon, `<title>`, neutrale bundesweite Labels) & ausgegraute `Bundesland`-Auswahl (`Nordrhein-Westfalen (NRW)`) in `SettingsDrawer.tsx` |
-| [#48](https://github.com/strozzi/zvg-map-nrw/issues/48) | `CLOSED` | *aktueller PR* | Lebendiges **ImmoHammer**-Branding: Custom-SVG-Logo (`BrandLogo.tsx`, Indigo→Fuchsia→Amber), lokales Favicon/PWA-Manifest (`/icon.svg`, `/manifest.webmanifest`), Gradient-Cluster, Kategorie-Akzentleisten & Empty-State-SVG |
+| [#48](https://github.com/strozzi/zvg-map-nrw/issues/48) | `CLOSED` | [#50](https://github.com/strozzi/zvg-map-nrw/pull/50) | Lebendiges **ImmoHammer**-Branding: Custom-SVG-Logo (`BrandLogo.tsx`, Indigo→Fuchsia→Amber), lokales Favicon/PWA-Manifest (`/icon.svg`, `/manifest.webmanifest`), Gradient-Cluster, Kategorie-Akzentleisten & Empty-State-SVG |
+| [#51](https://github.com/strozzi/zvg-map-nrw/issues/51) | `CLOSED` | [#52](https://github.com/strozzi/zvg-map-nrw/pull/52) | **Epic #49 (1/3):** `GET /api/stats` (Read-Only `mode=ro`), lokale IT.NRW-Einwohnerdaten (`backend/app/data/nrw_population.json`, 53 Kreise/Städte), `ignoreRegion`/`ignoreStatus`, `price_mode=100\|70\|50` & Chancen-Radar-Scoring (`backend/tests/test_stats.py`) |
+| [#53](https://github.com/strozzi/zvg-map-nrw/issues/53) | `CLOSED` | [#54](https://github.com/strozzi/zvg-map-nrw/pull/54) | **Epic #49 (2/3):** Lokales, tree-shaken `chart.js` (0 CDNs), `MobileBottomNav.tsx` (`Liste` · `Karte` · `Statistik`), Desktop-Nav (`Entdecken` \| `Statistiken`), `StatsView.tsx` (Sticky Filter, 4 KPIs, 6 gleich hohe Dark-Mode-Diagramme, Drilldown) & `/statistiken`-Routing |
+| [#55](https://github.com/strozzi/zvg-map-nrw/issues/55) / [#49](https://github.com/strozzi/zvg-map-nrw/issues/49) | `CLOSED` | *aktueller PR* | **Epic #49 (3/3):** `ChancenRadar.tsx` (Budget-Quick-Filter `Alle`/`≤ 150 T€`/`≤ 250 T€`/`≤ 400 T€`, 0–100-Score, Rabatt vs. Peer-Median, Reason-Pills, 1-Klick-Details & Karte, Disclaimer) & Doku-Update (`AGENTS.md`, `ARCHITECTURE.md`, `HANDOVER.md`) |
 
 ---
 
 ## 2. Exakter Verifizierungsstatus
 
 ### Automatisierte Tests
-- **Gesamt:** **70 / 70 `pytest`-Tests grün** (`scraper/tests`: 42 passed inkl. `.sync_status.json`-Checks, `backend/tests`: 28 passed inkl. `test_sync.py` & `test_listings_geocoded_only_filter`).
-- **Frontend-Build:** `npm --prefix frontend run build` (`tsc --noEmit && vite build`) fehlerfrei.
+- **Gesamt:** **75 / 75 `pytest`-Tests grün** (`scraper/tests`: 42 passed, `backend/tests`: 33 passed inkl. 5 neuer `test_stats.py`-Tests).
+- **Frontend-Build:** `tsc --noEmit && vite build` fehlerfrei (inkl. lokal gebündeltem `chart.js`).
 
 ### Letzter erfolgreicher NRW-Scrape & Delta-Scraping-Nachweis
 - **Voll-Import-Stichprobe (60 NRW-Objekte, 41 Amtsgerichte, Wertbereich `5.600 € – 1.190.000 €`):**
@@ -54,7 +57,8 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
   - `items_skipped_unchanged: 60`, **`1` Search-POST, `0` Detail-GETs, `0` Doc-GETs, `0` Nominatim-Requests**
 
 ### DSGVO- & Security-Check
-- **`scripts/dsgvo_audit.py` (`/app/static`):** **PASS — 0 externe Browser-Subressourcen** (keine CDNs, Google Fonts, direkten OSM-Tile-URLs oder Tracker).
+- **`scripts/dsgvo_audit.py` (`/app/static`):** **PASS — 0 externe Browser-Subressourcen** (keine CDNs, Google Fonts, direkten OSM-Tile-URLs oder Tracker; nicht-laufzeitrelevante MIT-Lizenzbanner von `chart.js` und `@kurkle/color` analog zu `leafletjs.com` dokumentiert und erlaubt).
+- **Live-Endpunkte:** `GET /` (200), `GET /statistiken` (200), `GET /api/stats?price_mode=70&max_budget_eur=250000` (200, 60 Objekte).
 - **Live-Browser-Prüfung (`http://localhost:8080`):** `60` Treffer / `60` auf Karte, `12/12` sichtbare Kacheln lokal über `/api/tiles/...`, `externalAssetCount: 0`, `externalUrlsInHtml: []`, `0` Konsolenfehler; Detail-Drawer (`AG Viersen · 0022 K 0018/ 2024`) & Filter (`Einfamilienhaus 21`) synchron geprüft.
 - **Live-OSM-Tile-Proxy:** `x-tile-cache: MISS` → **`HIT`** (`data/tiles/8/133/85.png`, `54.743 Bytes`), `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, keine Client-Header-Weiterleitung.
 - **Lokaler Docs-Endpunkt entfernt (ADR-012):** `/api/docs/...` (inkl. Path-Traversal-Varianten) liefert seit Issue #23 durchgängig `HTTP 404`.
@@ -75,7 +79,6 @@ Alle offenen Erweiterungsideen sind als trackbare GitHub-Issues mit dem Label `n
 - [#15](https://github.com/strozzi/zvg-map-nrw/issues/15) — **GitHub Actions CI-Pipeline (`pytest`, Frontend-Build & DSGVO-Audit) + Tile-Cache-Pruning** (`next-phase`, `devops`, `dsgvo`)
 - [#16](https://github.com/strozzi/zvg-map-nrw/issues/16) — **PDF-Vorschau-Modal, Bildergalerie-Lightbox & optionale Volltextsuche in Dokumenten** (`next-phase`, `frontend`, `backend`)
 - [#17](https://github.com/strozzi/zvg-map-nrw/issues/17) — **Suchprofile & optionale Benachrichtigungen (Webhook / ntfy) bei neuen Terminen** (`next-phase`, `backend`, `scraper`)
-- [#49](https://github.com/strozzi/zvg-map-nrw/issues/49) — **Epic: Statistik-Seite, Menü-Integration & Zuschlags-Entscheidungshilfe („Chancen-Radar“)** (`epic`, `next-phase`, `frontend`, `backend`)
 
 ---
 

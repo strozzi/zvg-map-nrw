@@ -730,6 +730,16 @@ export function App() {
         <StatsView
           filterOptions={filterOptions}
           onDrilldown={handleStatsDrilldown}
+          onOpenDetail={(id) => {
+            setSelectedId(id);
+            setSelectionSource('list');
+          }}
+          onShowOnMap={(id) => {
+            setSelectedId(id);
+            setSelectionSource('map');
+            setMobileView('map');
+            handlePageChange('discover');
+          }}
         />
       )}
 

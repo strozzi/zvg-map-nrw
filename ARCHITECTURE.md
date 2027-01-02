@@ -70,18 +70,22 @@ zvg-map-nrw/
 │   ├── requirements.txt
 │   ├── app/
 │   │   ├── config.py
+│   │   ├── data/
+│   │   │   └── nrw_population.json # 100 % lokale IT.NRW-Einwohnerdaten (53 Kreise/Städte)
 │   │   ├── db.py             # Read-only SQLite-Zugriff (mode=ro)
-│   │   ├── schemas.py        # Pydantic-Response-Modelle
+│   │   ├── stats.py          # Aggregationen, ignoreRegion/ignoreStatus & Chancen-Radar-Scoring
+│   │   ├── schemas.py        # Pydantic-Response-Modelle (inkl. StatsResponse)
 │   │   ├── tile_proxy.py     # OSM-Tile-Proxy mit Disk-Cache, TTL & STALE-Fallback
 │   │   ├── routes/
 │   │   │   ├── health.py
 │   │   │   ├── listings.py
+│   │   │   ├── stats.py          # GET /api/stats (KPIs, 6 Diagramme, Chancen-Radar)
 │   │   │   ├── documents.py      # Zustandsloser On-Demand-Stream-Proxy (Referer-Header, 0 Disk)
 │   │   │   ├── geocode.py        # DSGVO-Standortsuche (LRU -> Read-Only SQLite -> Nominatim)
 │   │   │   ├── sync.py           # Datei-IPC Status & manueller 50er-Trigger (/api/sync/*)
 │   │   │   └── tiles.py
 │   │   └── main.py           # FastAPI App, Security-Header & Static-Serving
-│   └── tests/                # 27 pytest-Tests (inkl. documents, geocode, pagination, new_today, sync)
+│   └── tests/                # 33 pytest-Tests (inkl. stats, documents, geocode, pagination, new_today, sync)
 ├── frontend/
 │   ├── package.json
 │   ├── package-lock.json
@@ -90,9 +94,9 @@ zvg-map-nrw/
 │   ├── postcss.config.js
 │   ├── tsconfig.json
 │   ├── index.html
-│   └── src/                  # React 18 + Tailwind + Leaflet + MarkerCluster + Lucide
-│       ├── components/       # Header, FilterBar, ListingCard, MapView, DetailDrawer, CategoryIcon
-│       └── utils/            # format.ts, markers.ts
+│   └── src/                  # React 18 + Tailwind + Leaflet + MarkerCluster + Chart.js + Lucide
+│       ├── components/       # Header, MobileBottomNav, FilterBar, ListingCard, MapView, StatsView, ChancenRadar, DetailDrawer, SettingsDrawer, CategoryIcon
+│       └── utils/            # format.ts, markers.ts, settings.ts
 ├── docker/
 │   ├── Dockerfile.webapp     # Multi-Stage (Node 22 -> Python 3.12-slim), 239 MB, UID 1000
 │   └── Dockerfile.scraper    # Python 3.12-slim, 203 MB, UID 1000
@@ -222,6 +226,11 @@ Zustandsloser, speicherfreier On-Demand-Streaming-Proxy für Anhänge von `zvg-p
 - **Zero Disk Storage:** streamt die Bytes direkt an den Browser durch, ohne Dateien in `/data` abzulegen.
 - Erkennt den `Content-Type` anhand von Magic-Bytes (`%PDF-`, JPEG, PNG, GIF, WebP); verwirft Upstream-`error`-Antworten mit `HTTP 502`.
 - Antwort-Header: `Content-Disposition: inline; filename="..."`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=300`, `Referrer-Policy: no-referrer`.
+
+### `GET /api/stats`
+Marktanalyse- und Chancen-Radar-Endpunkt (strikt Read-Only `mode=ro`, 100 % lokale IT.NRW-Einwohnerdaten aus `backend/app/data/nrw_population.json`):
+- Query-Parameter: `timeframe` (`upcoming|30d|3m|12m|all`), `date_from`, `date_to`, `amtsgericht` (mehrfach), `kategorie` (mehrfach), `status` (`active|all`), `price_mode` (`100|70|50`), `max_budget_eur` (≥ 0), `land_abk`.
+- Antwort (`StatsResponse`): `kpis` (Volumen, Median, Ø-Wert, Aufhebungsquote inkl. `ignoreStatus`, Ø Vorlaufzeit, Doku-/Foto-Quote, ohne Wertgrenzen), `density_by_region` (Top-Normierung je 100.000 Einw. mit `ignoreRegion`-Flag `selected`), `value_buckets` (5 Klassen `< 100k €` bis `> 500k €`), `median_by_region`, `by_category`, `timeline` (12 Monate: neu vs. aufgehoben), `cancel_rate_by_category` und `opportunities` (Chancen-Radar mit 0–100-Score, Rabatt vs. Peer-Median und Begründungen).
 
 ### `GET /api/filters`
 Liefert dynamische Filteroptionen inkl. Zählern:

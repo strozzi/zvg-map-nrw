@@ -34,8 +34,8 @@
 ├── README.md                           # Benutzerübersicht & Dockge-Schnellstart
 ├── compose.yaml                        # Dockge-kompatibler Stack (zvg-webapp + zvg-scraper)
 ├── .env.example                        # Dokumentierte Env-Variablen-Vorlage
-├── .gitignore                          # Git-Exclusions (Python, Node, data/, .env)
-├── .dockerignore                       # Build-Context-Exclusions
+├── .gitignore                          # Git-Exclusions (Python, Node, /data/, .env)
+├── .dockerignore                       # Build-Context-Exclusions (/data verankert für app/data/)
 ├── shared/
 │   └── schema.sql                      # Single Source of Truth SQLite-WAL-Schema
 ├── scraper/
@@ -62,14 +62,18 @@
 │   ├── app/
 │   │   ├── __init__.py
 │   │   ├── config.py                   # Settings / load_settings() mit allen Defaults
-│   │   ├── schemas.py                  # Pydantic-Response-Modelle
+│   │   ├── data/
+│   │   │   └── nrw_population.json     # 100 % lokale IT.NRW-Einwohnerdaten (53 Kreise/Städte) + court_to_region
+│   │   ├── schemas.py                  # Pydantic-Response-Modelle (inkl. StatsResponse & OpportunityItem)
 │   │   ├── db.py                       # Read-Only SQLite (mode=ro), Filter, 50/70-%-Grenzen, Doc-Stream-Targets
+│   │   ├── stats.py                    # Read-Only Statistik-Aggregation, ignoreRegion/ignoreStatus & Chancen-Scoring
 │   │   ├── tile_proxy.py               # OSM-Tile-Proxy (Validierung, TTL, atomares Write, STALE-Fallback)
 │   │   ├── main.py                     # FastAPI-App, Privacy-/Security-Header & SPA-Fallback
 │   │   └── routes/
 │   │       ├── __init__.py
 │   │       ├── health.py               # GET /api/health
 │   │       ├── listings.py             # GET /api/listings (inkl. limit/offset & geocoded_only), /api/listings/{id}, /api/filters
+│   │       ├── stats.py                # GET /api/stats (KPIs, 6 Diagramme, Chancen-Radar)
 │   │       ├── documents.py            # GET /api/documents/{doc_id} (On-Demand-Stream-Proxy, 0 Disk)
 │   │       ├── geocode.py              # GET /api/geocode (LRU -> Read-Only SQLite -> Nominatim)
 │   │       ├── sync.py                 # GET /api/sync/status, POST /api/sync/trigger (Datei-IPC)
@@ -79,13 +83,14 @@
 │       ├── test_api.py                 # Read-Only, fehlende DB, Filter, 50/70%, Stream/ext. URLs, /api/docs 404, SPA
 │       ├── test_documents.py           # On-Demand-Stream-Proxy (PDF/JPEG-Sniff, Referer, SSRF, Error 502)
 │       ├── test_geocode.py             # Lokaler Cache, PLZ-Schnitt, Nominatim-Fallback, Haversine/Radius
+│       ├── test_stats.py               # /api/stats, price_mode=100|70|50, ignoreRegion/ignoreStatus, Chancen-Radar
 │       ├── test_sync.py                # Datei-IPC Status, 202/409 Trigger, all_synced Tages-Reset
 │       └── test_tiles.py               # Koordinaten, MISS->HIT, kein Header-Leak, STALE-Fallback
 ├── frontend/
 │   ├── public/
 │   │   ├── icon.svg                    # Eigenes ImmoHammer-SVG-Logo (Favicon & PWA-Icon, 100 % lokal)
 │   │   └── manifest.webmanifest        # Lokales PWA-Webmanifest (theme_color #7c3aed)
-│   ├── package.json                    # Scripts: dev, build (tsc --noEmit && vite build), preview
+│   ├── package.json                    # Scripts: dev, build (tsc --noEmit && vite build), preview; inkl. chart.js
 │   ├── package-lock.json               # Fixierter Lockfile-Stand (npm ci)
 │   ├── tsconfig.json                   # TypeScript-Konfiguration
 │   ├── vite.config.ts                  # Vite-Build & Dev-Proxy /api -> http://localhost:8095
@@ -96,16 +101,19 @@
 │       ├── main.tsx                    # React-Root
 │       ├── index.css                   # Tailwind + lokale Leaflet-/MarkerCluster-CSS & Custom-Styles
 │       ├── vite-env.d.ts               # Vite-Typen
-│       ├── types.ts                    # TypeScript-API-Interfaces
-│       ├── api.ts                      # Fetch-Wrapper für /api/filters, /api/listings, /api/listings/{id}
-│       ├── App.tsx                     # State, debounced Filter, 25er-Liste vs. volle geokodierte Karte, Split-View & Drawer
+│       ├── types.ts                    # TypeScript-API-Interfaces (inkl. Stats & Chancen-Radar)
+│       ├── api.ts                      # Fetch-Wrapper für /api/filters, /api/listings, /api/stats, /api/sync/*
+│       ├── App.tsx                     # State, Routing (/ ↔ /statistiken), 25er-Liste vs. volle Karte & Drawer
 │       ├── utils/
 │       │   ├── format.ts               # de-DE EUR/Datum/Dateigröße, Kategorie-Metadaten
 │       │   ├── markers.ts              # Kategorien-SVG L.divIcon & Cluster-Icons
 │       │   └── settings.ts             # localStorage-Settings (Defaults, Priorität Standort > Amtsgericht, Theme)
 │       └── components/
 │           ├── BrandLogo.tsx           # ImmoHammer-Emblem (Indigo->Fuchsia->Amber) & BrandWordmark
-│           ├── Header.tsx              # Branding, Treffer-/Kartenzähler, Sync-/Settings-Trigger, Mobile-Toggle
+│           ├── Header.tsx              # Branding, Desktop-Nav (Entdecken | Statistiken), Zähler, Settings-Trigger
+│           ├── MobileBottomNav.tsx     # Daumenfreundliche lg:hidden 3-Tab-Nav (Liste · Karte · Statistik)
+│           ├── StatsView.tsx           # Sticky Filter, 4 KPIs, 6 lokale Chart.js-Diagramme, Dark-Mode, Drilldown
+│           ├── ChancenRadar.tsx        # Budget-Quick-Filter, 0–100-Score-Karten, 1-Klick-Details & Karte
 │           ├── SettingsDrawer.tsx      # Einheitliches Einstellungen-Panel (Bundesland-Vorschau, Defaults, Sync, DSGVO, Theme)
 │           ├── FilterBar.tsx           # Mobile-First-Filterleiste (klappbare Sekundärfilter) & einziger „Neu heute“-Quick-Filter-Pill
 │           ├── ListingCard.tsx         # Listenkarte mit 50/70-%-Kompaktansicht & Auswahl-Highlight
@@ -131,7 +139,7 @@
 python3 -m venv .venv
 .venv/bin/pip install -r scraper/requirements.txt -r backend/requirements.txt
 
-# Alle Unit- & Integrationstests ausführen (Erwartung: 69 passed)
+# Alle Unit- & Integrationstests ausführen (Erwartung: 75 passed)
 .venv/bin/pytest -v scraper/tests backend/tests
 
 # Einzelne Test-Suites
