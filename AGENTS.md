@@ -72,12 +72,14 @@
 │   │       ├── listings.py             # GET /api/listings, /api/listings/{id}, /api/filters
 │   │       ├── documents.py            # GET /api/documents/{doc_id} (On-Demand-Stream-Proxy, 0 Disk)
 │   │       ├── geocode.py              # GET /api/geocode (LRU -> Read-Only SQLite -> Nominatim)
+│   │       ├── sync.py                 # GET /api/sync/status, POST /api/sync/trigger (Datei-IPC)
 │   │       └── tiles.py                # GET /api/tiles/{z}/{x}/{y}.png (X-Tile-Cache: HIT|MISS|STALE)
 │   └── tests/
 │       ├── __init__.py
 │       ├── test_api.py                 # Read-Only, fehlende DB, Filter, 50/70%, Stream/ext. URLs, /api/docs 404, SPA
 │       ├── test_documents.py           # On-Demand-Stream-Proxy (PDF/JPEG-Sniff, Referer, SSRF, Error 502)
 │       ├── test_geocode.py             # Lokaler Cache, PLZ-Schnitt, Nominatim-Fallback, Haversine/Radius
+│       ├── test_sync.py                # Datei-IPC Status, 202/409 Trigger, all_synced Tages-Reset
 │       └── test_tiles.py               # Koordinaten, MISS->HIT, kein Header-Leak, STALE-Fallback
 ├── frontend/
 │   ├── package.json                    # Scripts: dev, build (tsc --noEmit && vite build), preview
@@ -123,7 +125,7 @@
 python3 -m venv .venv
 .venv/bin/pip install -r scraper/requirements.txt -r backend/requirements.txt
 
-# Alle Unit- & Integrationstests ausführen (Erwartung: 65 passed)
+# Alle Unit- & Integrationstests ausführen (Erwartung: 69 passed)
 .venv/bin/pytest -v scraper/tests backend/tests
 
 # Einzelne Test-Suites

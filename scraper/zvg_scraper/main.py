@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import signal
 import sys
 import threading
 from collections.abc import Sequence
+from pathlib import Path
 
 from .config import ScraperConfig, parse_states
-from .db import connect_db, has_listings
-from .runner import run_scrape, write_heartbeat
+from .db import connect_db, has_listings, utc_now_iso
+from .runner import run_scrape, write_heartbeat, write_sync_status
 
 logger = logging.getLogger(__name__)
 
@@ -61,19 +63,44 @@ def _db_is_empty(config: ScraperConfig) -> bool:
         conn.close()
 
 
+def _consume_sync_trigger(trigger_path: Path) -> dict[str, object] | None:
+    if not trigger_path.is_file():
+        return None
+    try:
+        raw = trigger_path.read_text(encoding="utf-8")
+        data = json.loads(raw) if raw.strip() else {}
+    except (OSError, ValueError):
+        data = {}
+    try:
+        trigger_path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Failed removing consumed trigger file %s", trigger_path)
+    return data if isinstance(data, dict) else {}
+
+
 def _sleep_with_heartbeat(
     stop_event: threading.Event,
     config: ScraperConfig,
     total_seconds: float,
-    tick_seconds: float = 60.0,
-) -> None:
+    tick_seconds: float = 2.0,
+    heartbeat_interval: float = 60.0,
+) -> dict[str, object] | None:
+    """Sleep up to total_seconds, refreshing heartbeat and polling for manual trigger."""
     remaining = max(0.0, total_seconds)
+    since_heartbeat = heartbeat_interval
     while remaining > 0 and not stop_event.is_set():
-        write_heartbeat(config.heartbeat_path)
+        trigger = _consume_sync_trigger(config.sync_trigger_path)
+        if trigger is not None:
+            return trigger
+        if since_heartbeat >= heartbeat_interval:
+            write_heartbeat(config.heartbeat_path)
+            since_heartbeat = 0.0
         chunk = min(tick_seconds, remaining)
         if stop_event.wait(timeout=chunk):
             break
         remaining -= chunk
+        since_heartbeat += chunk
+    return None
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -92,7 +119,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     max_new = args.max_new if args.max_new is not None else config.max_new_per_run
 
     if args.once:
-        run_scrape(config, states=states, max_items=max_items, max_new_per_run=max_new)
+        run_scrape(
+            config,
+            states=states,
+            max_items=max_items,
+            max_new_per_run=max_new,
+            trigger="cli",
+        )
         return 0
 
     stop_event = threading.Event()
@@ -103,6 +136,26 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
+
+    config.data_dir.mkdir(parents=True, exist_ok=True)
+    if not config.sync_status_path.is_file():
+        write_sync_status(
+            config.sync_status_path,
+            {
+                "state": "idle",
+                "all_synced": False,
+                "remaining_pending": None,
+                "last_items_found": 0,
+                "last_items_inserted": 0,
+                "last_items_updated": 0,
+                "max_new_per_run": max_new or 50,
+                "last_run_started_at": None,
+                "last_run_finished_at": None,
+                "last_trigger": None,
+                "last_error": None,
+                "updated_at": utc_now_iso(),
+            },
+        )
 
     interval_seconds = config.interval_hours * 3600.0
     should_run_immediately = config.run_on_startup or _db_is_empty(config)
@@ -116,14 +169,39 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
     first_iteration = True
+    pending_trigger: dict[str, object] | None = None
     while not stop_event.is_set():
-        if not first_iteration or should_run_immediately:
+        if pending_trigger is not None:
+            raw_max = pending_trigger.get("max_new", 50)
             try:
-                run_scrape(config, states=states, max_items=max_items, max_new_per_run=max_new)
+                trigger_max_new = max(1, min(50, int(raw_max)))
+            except (TypeError, ValueError):
+                trigger_max_new = 50
+            logger.info("Manual sync trigger received (max_new=%d)", trigger_max_new)
+            try:
+                run_scrape(
+                    config,
+                    states=states,
+                    max_items=max_items,
+                    max_new_per_run=trigger_max_new,
+                    trigger="manual",
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception("Manual scrape run failed; returning to idle")
+            pending_trigger = None
+        elif not first_iteration or should_run_immediately:
+            try:
+                run_scrape(
+                    config,
+                    states=states,
+                    max_items=max_items,
+                    max_new_per_run=max_new,
+                    trigger="scheduled",
+                )
             except Exception:  # noqa: BLE001
                 logger.exception("Scheduled scrape run failed; will retry next interval")
         first_iteration = False
-        _sleep_with_heartbeat(stop_event, config, interval_seconds)
+        pending_trigger = _sleep_with_heartbeat(stop_event, config, interval_seconds)
 
     logger.info("zvg-scraper daemon stopped cleanly.")
     return 0

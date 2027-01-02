@@ -4,6 +4,7 @@ import type {
   ListingDetail,
   ListingsResponse,
   ReferenceLocation,
+  SyncStatus,
 } from './types';
 
 class ApiError extends Error {
@@ -136,6 +137,30 @@ export function geocodeLocation(
     `/api/geocode?q=${encodeURIComponent(query.trim())}`,
     signal,
   );
+}
+
+export function fetchSyncStatus(signal?: AbortSignal): Promise<SyncStatus> {
+  return fetchJson<SyncStatus>('/api/sync/status', signal);
+}
+
+export async function triggerManualSync(): Promise<SyncStatus> {
+  const response = await fetch('/api/sync/trigger', {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+  });
+
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body?.detail) detail = body.detail;
+    } catch {
+      // Ignore non-JSON error body
+    }
+    throw new ApiError(detail, response.status);
+  }
+
+  return (await response.json()) as SyncStatus;
 }
 
 export { ApiError };

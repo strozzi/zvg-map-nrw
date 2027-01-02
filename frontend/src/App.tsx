@@ -12,7 +12,9 @@ import {
   fetchFilters,
   fetchListingDetail,
   fetchListings,
+  fetchSyncStatus,
   geocodeLocation,
+  triggerManualSync,
 } from './api';
 import { DetailDrawer } from './components/DetailDrawer';
 import { FilterBar } from './components/FilterBar';
@@ -25,6 +27,7 @@ import {
   type FiltersResponse,
   type ListingDetail,
   type ListingSummary,
+  type SyncStatus,
 } from './types';
 
 const PAGE_SIZE = 25;
@@ -67,6 +70,11 @@ export function App() {
   const [emptyActionLoading, setEmptyActionLoading] = useState(false);
   const [emptyActionError, setEmptyActionError] = useState<string | null>(null);
   const [fitBoundsToken, setFitBoundsToken] = useState(0);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
+  const [syncTriggering, setSyncTriggering] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const prevSyncStateRef = useRef<string | null>(null);
+  const syncRefreshRef = useRef<() => void>(() => {});
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectionSource, setSelectionSource] = useState<'list' | 'map' | null>(
@@ -106,6 +114,46 @@ export function App() {
       window.clearInterval(interval);
     };
   }, []);
+
+  // Poll sync status (every 3s while queued/running, every 60s when idle)
+  useEffect(() => {
+    const controller = new AbortController();
+    const pollSync = () => {
+      fetchSyncStatus(controller.signal)
+        .then((data) => {
+          const prev = prevSyncStateRef.current;
+          prevSyncStateRef.current = data.state;
+          setSyncStatus(data);
+          if (
+            (prev === 'running' || prev === 'queued') &&
+            data.state === 'idle'
+          ) {
+            syncRefreshRef.current();
+          }
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+        });
+    };
+    pollSync();
+    const intervalMs =
+      syncStatus?.state === 'running' || syncStatus?.state === 'queued'
+        ? 3_000
+        : 60_000;
+    const interval = window.setInterval(() => {
+      if (
+        document.visibilityState === 'visible' ||
+        syncStatus?.state === 'running' ||
+        syncStatus?.state === 'queued'
+      ) {
+        pollSync();
+      }
+    }, intervalMs);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+    };
+  }, [syncStatus?.state]);
 
   // Load first page (25 items) whenever effectiveFilters change
   const loadListings = useCallback(
@@ -272,6 +320,36 @@ export function App() {
     setMobileView('list');
   }, []);
 
+  useEffect(() => {
+    syncRefreshRef.current = () => {
+      fetchFilters()
+        .then((data) => setFilterOptions(data))
+        .catch(() => {});
+      void loadListings(effectiveFilters);
+    };
+  }, [effectiveFilters, loadListings]);
+
+  const handleTriggerSync = useCallback(async () => {
+    setSyncTriggering(true);
+    setSyncError(null);
+    try {
+      const next = await triggerManualSync();
+      prevSyncStateRef.current = next.state;
+      setSyncStatus(next);
+    } catch (err: unknown) {
+      setSyncError(
+        err instanceof Error
+          ? err.message
+          : 'Synchronisierung konnte nicht gestartet werden.',
+      );
+      fetchSyncStatus()
+        .then((data) => setSyncStatus(data))
+        .catch(() => {});
+    } finally {
+      setSyncTriggering(false);
+    }
+  }, []);
+
   const selectedSummary = useMemo(
     () => listings.find((item) => item.id === selectedId) ?? null,
     [listings, selectedId],
@@ -300,6 +378,10 @@ export function App() {
         newTodayCount={newTodayCount}
         newTodayActive={filters.newToday}
         onToggleNewToday={handleToggleNewToday}
+        syncStatus={syncStatus}
+        syncTriggering={syncTriggering}
+        syncError={syncError}
+        onTriggerSync={() => void handleTriggerSync()}
       />
 
       <FilterBar

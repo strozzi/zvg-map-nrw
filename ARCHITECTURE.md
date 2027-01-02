@@ -78,9 +78,10 @@ zvg-map-nrw/
 │   │   │   ├── listings.py
 │   │   │   ├── documents.py      # Zustandsloser On-Demand-Stream-Proxy (Referer-Header, 0 Disk)
 │   │   │   ├── geocode.py        # DSGVO-Standortsuche (LRU -> Read-Only SQLite -> Nominatim)
+│   │   │   ├── sync.py           # Datei-IPC Status & manueller 50er-Trigger (/api/sync/*)
 │   │   │   └── tiles.py
 │   │   └── main.py           # FastAPI App, Security-Header & Static-Serving
-│   └── tests/                # 23 pytest-Tests (inkl. documents, geocode, pagination, new_today)
+│   └── tests/                # 27 pytest-Tests (inkl. documents, geocode, pagination, new_today, sync)
 ├── frontend/
 │   ├── package.json
 │   ├── package-lock.json
@@ -232,6 +233,12 @@ Liefert dynamische Filteroptionen inkl. Zählern:
 - `new_today_count`: Anzahl aktiver, heute (`Europe/Berlin`) neu eingelesener Auktionen
 - `new_today_since`: Heutiges Datum (`YYYY-MM-DD`)
 - `last_scrape_run`: Objekt mit Zeitstempel und Statistiken des letzten Laufs (`docs_indexed` statt `docs_downloaded`, oder `null`).
+
+### `GET /api/sync/status` & `POST /api/sync/trigger`
+Dateibasierte IPC auf dem gemeinsamen `/data`-Volume (kein Docker-Socket-Mount, `sqlite.db` bleibt in `zvg-webapp` strikt Read-Only):
+- `/data/.sync_status.json`: atomar geschrieben von `zvg-scraper` (`state`, `all_synced`, `remaining_pending`, Statistiken, Zeitstempel, `last_trigger`, `last_error`).
+- `/data/.sync_trigger.json`: atomar geschrieben von `zvg-webapp` bei `POST /api/sync/trigger` (`HTTP 202`), vom `zvg-scraper`-Daemon innerhalb ≤ 2 s konsumiert und gelöscht (max. 50 neue/geänderte Auktionen).
+- Gibt `HTTP 409` zurück, falls ein Lauf bereits aktiv/gequeued ist oder `all_synced == true` am selben Kalendertag (`Europe/Berlin`) gilt; am nächsten Tag wird `all_synced` automatisch zurückgesetzt (`can_trigger: true`).
 
 ### `GET /api/tiles/{z}/{x}/{y}.png`
 DSGVO-konformer OpenStreetMap-Tile-Proxy:
