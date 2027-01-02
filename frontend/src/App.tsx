@@ -98,13 +98,17 @@ export function App() {
   const syncRefreshRef = useRef<() => void>(() => {});
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [selectionSource, setSelectionSource] = useState<'list' | 'map' | null>(
-    null,
-  );
+  const [selectionSource, setSelectionSource] = useState<
+    'list' | 'map' | 'radar' | null
+  >(null);
   const [detail, setDetail] = useState<ListingDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
 
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(min-width: 1024px)').matches,
+  );
   const [mobileView, setMobileView] = useState<MobileView>(
     () => loadUserSettings().mobileStartView,
   );
@@ -114,6 +118,14 @@ export function App() {
       ? 'stats'
       : 'discover',
   );
+
+  useEffect(() => {
+    const media = window.matchMedia?.('(min-width: 1024px)');
+    if (!media) return;
+    const onChange = () => setIsDesktop(media.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     const onPopState = () => {
@@ -391,6 +403,8 @@ export function App() {
       const card = cardRefs.current.get(id);
       if (card) {
         card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        listScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }
   }, []);
@@ -473,6 +487,12 @@ export function App() {
       null,
     [listings, mapListings, selectedId],
   );
+
+  const pinnedMapListing = useMemo(() => {
+    if (!selectedId) return null;
+    if (listings.some((item) => item.id === selectedId)) return null;
+    return selectedSummary ?? detail ?? null;
+  }, [selectedId, listings, selectedSummary, detail]);
 
   const registerCardRef = useCallback(
     (id: string) => (el: HTMLButtonElement | null) => {
@@ -668,6 +688,19 @@ export function App() {
                     Aktualisiere…
                   </div>
                 )}
+                {pinnedMapListing && (
+                  <div className="space-y-1.5 pb-1 border-b border-indigo-200/70 dark:border-indigo-900/60">
+                    <div className="flex items-center gap-1.5 px-1 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                      <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>Ausgewählt auf der Karte</span>
+                    </div>
+                    <ListingCard
+                      listing={pinnedMapListing}
+                      selected={pinnedMapListing.id === selectedId}
+                      onSelect={(id) => handleSelect(id, 'list')}
+                    />
+                  </div>
+                )}
                 {listings.map((item) => (
                   <ListingCard
                     key={item.id}
@@ -720,7 +753,7 @@ export function App() {
             onSelect={handleSelect}
             fitBoundsToken={fitBoundsToken}
             selectionSource={selectionSource}
-            isVisible={activePage === 'discover' && mobileView === 'map'}
+            isVisible={activePage === 'discover' && (isDesktop || mobileView === 'map')}
             refLocation={filters.refLocation}
             maxKm={filters.maxKm}
             mobileLegendCollapsed={userSettings.mobileLegendCollapsed}
@@ -738,7 +771,7 @@ export function App() {
           }}
           onShowOnMap={(id) => {
             setSelectedId(id);
-            setSelectionSource('map');
+            setSelectionSource('radar');
             setMobileView('map');
             handlePageChange('discover');
           }}

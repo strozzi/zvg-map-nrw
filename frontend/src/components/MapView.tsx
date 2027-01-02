@@ -42,7 +42,7 @@ interface MapViewProps {
   selectedId: string | null;
   onSelect: (id: string, source: 'map') => void;
   fitBoundsToken: number;
-  selectionSource: 'list' | 'map' | null;
+  selectionSource: 'list' | 'map' | 'radar' | null;
   isVisible: boolean;
   refLocation?: ReferenceLocation | null;
   maxKm?: string;
@@ -69,6 +69,8 @@ export function MapView({
   const listingsByIdRef = useRef<Map<string, ListingSummary>>(new Map());
   const prevSelectedIdRef = useRef<string | null>(null);
   const pendingFitBoundsRef = useRef(false);
+  const pendingFocusIdRef = useRef<string | null>(null);
+  const hasCheckedMountFitRef = useRef(false);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
@@ -163,12 +165,30 @@ export function MapView({
     };
   }, []);
 
-  // Ensure Leaflet recalculates dimensions when mobile tab switches to Map
+  function focusSelectedMarker(id: string) {
+    const map = mapRef.current;
+    const cluster = clusterRef.current;
+    const currMarker = markersRef.current.get(id);
+    if (!map || !cluster || !currMarker) return;
+
+    cluster.zoomToShowLayer(currMarker, () => {
+      const targetLatLng = currMarker.getLatLng();
+      const targetZoom = Math.max(map.getZoom(), 14);
+      map.flyTo(targetLatLng, targetZoom, { duration: 0.5 });
+    });
+  }
+
+  // Ensure Leaflet recalculates dimensions when map becomes visible
   useEffect(() => {
     if (!isVisible || !mapRef.current) return;
     const timer = window.setTimeout(() => {
       mapRef.current?.invalidateSize({ animate: false });
-      if (pendingFitBoundsRef.current) {
+      if (pendingFocusIdRef.current) {
+        const focusId = pendingFocusIdRef.current;
+        pendingFocusIdRef.current = null;
+        pendingFitBoundsRef.current = false;
+        focusSelectedMarker(focusId);
+      } else if (pendingFitBoundsRef.current) {
         pendingFitBoundsRef.current = false;
         fitToCurrentMarkers();
       }
@@ -284,6 +304,16 @@ export function MapView({
     const map = mapRef.current;
     if (!map || fitBoundsToken === 0) return;
 
+    const skipMountFit =
+      !hasCheckedMountFitRef.current &&
+      Boolean(selectedId) &&
+      (selectionSource === 'list' || selectionSource === 'radar');
+    hasCheckedMountFitRef.current = true;
+    if (skipMountFit) {
+      pendingFitBoundsRef.current = false;
+      return;
+    }
+
     if (containerRef.current && containerRef.current.offsetWidth === 0) {
       pendingFitBoundsRef.current = true;
       return;
@@ -326,13 +356,22 @@ export function MapView({
         );
         currMarker.setZIndexOffset(1000);
 
-        if (map && cluster && selectionSource === 'list') {
-          cluster.zoomToShowLayer(currMarker, () => {
-            const targetLatLng = currMarker.getLatLng();
-            const targetZoom = Math.max(map.getZoom(), 14);
-            map.flyTo(targetLatLng, targetZoom, { duration: 0.5 });
-          });
+        if (
+          map &&
+          cluster &&
+          (selectionSource === 'list' || selectionSource === 'radar')
+        ) {
+          if (
+            !isVisible ||
+            (containerRef.current && containerRef.current.offsetWidth === 0)
+          ) {
+            pendingFocusIdRef.current = selectedId;
+          } else {
+            pendingFocusIdRef.current = null;
+            focusSelectedMarker(selectedId);
+          }
         } else if (map && selectionSource === 'map') {
+          pendingFocusIdRef.current = null;
           const targetLatLng = currMarker.getLatLng();
           map.panTo(targetLatLng, { animate: true, duration: 0.35 });
         }
