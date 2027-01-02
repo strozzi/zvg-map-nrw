@@ -220,3 +220,44 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Dark mode overrides (100% local CSS — zero external tile servers) */
+html.dark .zvg-scroll {
+  scrollbar-color: #475569 transparent;
+}
+html.dark .zvg-scroll::-webkit-scrollbar-thumb {
+  background-color: #475569;
+}
+html.dark .zvg-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #64748b;
+}
+
+html.dark .leaflet-container {
+  background-color: #0f172a;
+}
+
+html.dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
+html.dark .leaflet-control-attribution {
+  background: rgba(15, 23, 42, 0.88) !important;
+  color: #cbd5e1 !important;
+}
+
+html.dark .leaflet-control-zoom {
+  border-color: #334155 !important;
+  box-shadow: 0 4px 12px rgba(2, 6, 23, 0.45) !important;
+}
+
+html.dark .leaflet-control-zoom a {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-bottom-color: #334155 !important;
+}
+
+html.dark .leaflet-control-zoom a:hover {
+  background-color: #334155 !important;
+  color: #ffffff !important;
+}
+

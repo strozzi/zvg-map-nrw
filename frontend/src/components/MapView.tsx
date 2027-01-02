@@ -46,6 +46,7 @@ interface MapViewProps {
   isVisible: boolean;
   refLocation?: ReferenceLocation | null;
   maxKm?: string;
+  mobileLegendCollapsed?: boolean;
 }
 
 export function MapView({
@@ -57,6 +58,7 @@ export function MapView({
   isVisible,
   refLocation = null,
   maxKm = '',
+  mobileLegendCollapsed = true,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -70,7 +72,18 @@ export function MapView({
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
-  const [legendExpanded, setLegendExpanded] = useState(true);
+  const [legendExpanded, setLegendExpanded] = useState(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      return !mobileLegendCollapsed;
+    }
+    return true;
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setLegendExpanded(!mobileLegendCollapsed);
+    }
+  }, [mobileLegendCollapsed]);
 
   function fitToCurrentMarkers(options?: { fallbackToNRW?: boolean }) {
     const map = mapRef.current;
@@ -347,46 +360,46 @@ export function MapView({
         onClick={handleResetView}
         title="Auf alle Treffer / NRW zoomen"
         aria-label="Auf alle Treffer zoomen"
-        className="absolute top-[86px] right-[10px] z-[400] w-[34px] h-[34px] rounded-[10px] bg-white border border-slate-200 shadow-[0_4px_12px_rgba(15,23,42,0.08)] flex items-center justify-center text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition"
+        className="absolute top-[86px] right-[10px] z-[400] w-[34px] h-[34px] rounded-[10px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-[0_4px_12px_rgba(15,23,42,0.08)] flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
       >
         <LocateFixed className="w-4 h-4" aria-hidden="true" />
       </button>
 
       {/* Compact category legend (bottom left) */}
-      <div className="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl shadow-md overflow-hidden max-w-[200px]">
+      <div className="absolute bottom-3 left-3 z-[400] bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-200 dark:border-slate-700 rounded-xl shadow-md overflow-hidden max-w-[200px]">
         <button
           type="button"
           onClick={() => setLegendExpanded((prev) => !prev)}
-          className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition"
+          className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
           aria-expanded={legendExpanded}
         >
           <span>Legende</span>
           {legendExpanded ? (
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
           ) : (
-            <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+            <ChevronUp className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
           )}
         </button>
 
         {legendExpanded && (
-          <ul className="px-3 pb-2 pt-1 border-t border-slate-100 space-y-1">
+          <ul className="px-3 pb-2 pt-1 border-t border-slate-100 dark:border-slate-800 space-y-1">
             {CATEGORY_ORDER.map((key) => {
               const meta = getCategoryMeta(key);
               return (
                 <li
                   key={key}
-                  className="flex items-center gap-2 text-[11px] text-slate-700"
+                  className="flex items-center gap-2 text-[11px] text-slate-700 dark:text-slate-300"
                 >
                   <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-white shadow-sm"
+                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-white dark:border-slate-800 shadow-sm"
                     style={{ backgroundColor: meta.hex }}
                   />
                   <span className="truncate">{meta.label}</span>
                 </li>
               );
             })}
-            <li className="flex items-center gap-2 text-[11px] text-red-700 pt-1 border-t border-slate-100">
-              <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-red-600 opacity-75 border border-dashed border-white" />
+            <li className="flex items-center gap-2 text-[11px] text-red-700 dark:text-red-400 pt-1 border-t border-slate-100 dark:border-slate-800">
+              <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-red-600 opacity-75 border border-dashed border-white dark:border-slate-800" />
               <span>Aufgehoben</span>
             </li>
           </ul>
