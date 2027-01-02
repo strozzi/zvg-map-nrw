@@ -3,6 +3,7 @@ import type {
   FiltersResponse,
   ListingDetail,
   ListingsResponse,
+  ReferenceLocation,
 } from './types';
 
 class ApiError extends Error {
@@ -72,6 +73,15 @@ export function buildListingsQuery(filters: FilterState): string {
     params.set('max_value', String(Number(maxNum)));
   }
 
+  if (filters.refLocation) {
+    params.set('ref_lat', String(filters.refLocation.lat));
+    params.set('ref_lon', String(filters.refLocation.lon));
+    const maxKmNum = Number(filters.maxKm);
+    if (filters.maxKm && Number.isFinite(maxKmNum) && maxKmNum > 0) {
+      params.set('max_km', String(maxKmNum));
+    }
+  }
+
   params.set('status', filters.status);
   params.set('sort', filters.sort);
 
@@ -92,6 +102,16 @@ export function fetchListingDetail(
 ): Promise<ListingDetail> {
   return fetchJson<ListingDetail>(
     `/api/listings/${encodeURIComponent(id)}`,
+    signal,
+  );
+}
+
+export function geocodeLocation(
+  query: string,
+  signal?: AbortSignal,
+): Promise<ReferenceLocation & { source: string }> {
+  return fetchJson<ReferenceLocation & { source: string }>(
+    `/api/geocode?q=${encodeURIComponent(query.trim())}`,
     signal,
   );
 }

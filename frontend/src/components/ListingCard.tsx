@@ -9,7 +9,12 @@ import {
   MapPinOff,
 } from 'lucide-react';
 import type { ListingSummary } from '../types';
-import { formatEur, formatTermin, getCategoryMeta } from '../utils/format';
+import {
+  formatDistanceKm,
+  formatEur,
+  formatTermin,
+  getCategoryMeta,
+} from '../utils/format';
 import { CategoryIcon } from './CategoryIcon';
 
 interface ListingCardProps {
@@ -41,7 +46,7 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
             : 'border-slate-200 hover:border-slate-300 hover:shadow-sm'
         } ${isCancelled ? 'opacity-80' : ''}`}
       >
-        {/* Top Row: Category + Status */}
+        {/* Top Row: Category + Status + Distance */}
         <div className="flex items-start justify-between gap-2 mb-2">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <span
@@ -62,15 +67,25 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
             )}
           </div>
 
-          {!hasCoords && (
-            <span
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500 shrink-0"
-              title="Keine Geokoordinaten verfügbar (nicht auf der Karte sichtbar)"
-            >
-              <MapPinOff className="w-3 h-3" aria-hidden="true" />
-              Ohne Koord.
-            </span>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {typeof listing.distance_km === 'number' && (
+              <span
+                className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 tabular-nums"
+                title="Luftlinien-Entfernung zum gewählten Standort"
+              >
+                {formatDistanceKm(listing.distance_km)}
+              </span>
+            )}
+            {!hasCoords && (
+              <span
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500 shrink-0"
+                title="Keine Geokoordinaten verfügbar (nicht auf der Karte sichtbar)"
+              >
+                <MapPinOff className="w-3 h-3" aria-hidden="true" />
+                Ohne Koord.
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Price Row */}
@@ -131,7 +146,7 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
             {listing.has_photos && (
               <span
                 className="inline-flex items-center text-sky-600"
-                title="Fotos lokal vorhanden"
+                title="Fotos vorhanden"
               >
                 <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
               </span>
@@ -139,7 +154,7 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
             {listing.doc_count > 0 && (
               <span
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-medium tabular-nums"
-                title={`${listing.doc_count} lokal gespeicherte Dokumente`}
+                title={`${listing.doc_count} verlinkte Dokumente`}
               >
                 <FileText className="w-3 h-3" aria-hidden="true" />
                 {listing.doc_count}

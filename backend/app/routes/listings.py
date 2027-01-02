@@ -31,8 +31,17 @@ def list_listings(
     status: Literal["active", "cancelled", "all"] = Query(default="active"),
     land_abk: str | None = Query(default=None),
     q: str | None = Query(default=None),
+    ref_lat: float | None = Query(default=None, ge=-90, le=90),
+    ref_lon: float | None = Query(default=None, ge=-180, le=180),
+    max_km: float | None = Query(default=None, gt=0, le=1000),
     sort: Literal[
-        "termin_asc", "termin_desc", "value_asc", "value_desc", "updated_desc"
+        "termin_asc",
+        "termin_desc",
+        "value_asc",
+        "value_desc",
+        "updated_desc",
+        "distance_asc",
+        "distance_desc",
     ] = Query(default="termin_asc"),
 ) -> ListingsResponse:
     """Return filtered and sorted foreclosure listings."""
@@ -48,6 +57,9 @@ def list_listings(
         status=status,
         land_abk=land_abk,
         q=q,
+        ref_lat=ref_lat,
+        ref_lon=ref_lon,
+        max_km=max_km,
         sort=sort,
     )
 

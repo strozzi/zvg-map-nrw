@@ -186,6 +186,19 @@ export function isSafeExternalUrl(url: string | null | undefined): boolean {
   }
 }
 
+export function formatDistanceKm(km: number | null | undefined): string {
+  if (km === null || km === undefined || !Number.isFinite(km)) {
+    return '';
+  }
+  if (km < 100) {
+    return `${km.toLocaleString('de-DE', {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    })} km`;
+  }
+  return `${Math.round(km).toLocaleString('de-DE')} km`;
+}
+
 export function hasValidCoordinates(
   lat: number | null | undefined,
   lon: number | null | undefined,
