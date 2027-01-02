@@ -230,7 +230,7 @@ export function SettingsDrawer({
                 Einstellungen
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                Lokal gespeichert · kein Einfluss auf den Scraper
+                Lokal auf diesem Gerät gespeichert
               </p>
             </div>
           </div>
@@ -246,10 +246,10 @@ export function SettingsDrawer({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto zvg-scroll p-4 sm:p-5 space-y-6">
-          {/* Section 1: Daten & Sync (Punkt 8) */}
-          <section aria-label="Daten und Synchronisierung" className="space-y-2.5">
+          {/* Section 1: Angebote aktualisieren (Punkt 8) */}
+          <section aria-label="Angebote aktualisieren" className="space-y-2.5">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Daten &amp; Sync
+              Angebote aktualisieren
             </h3>
 
             <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-3 space-y-2.5">
@@ -263,11 +263,11 @@ export function SettingsDrawer({
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-slate-100">
                         {syncStatus?.state === 'queued'
-                          ? 'Synchronisierung gestartet…'
-                          : 'Synchronisierung läuft…'}
+                          ? 'Aktualisierung gestartet…'
+                          : 'Angebote werden geladen…'}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        Nächste 50 Auktionen werden sanft abgerufen.
+                        Nächste 50 Angebote werden geladen.
                       </p>
                     </div>
                   </>
@@ -279,10 +279,10 @@ export function SettingsDrawer({
                     />
                     <div>
                       <p className="font-semibold text-emerald-900 dark:text-emerald-300">
-                        Alle Auktionen synchronisiert
+                        Alle Angebote sind aktuell
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        Morgen ist automatisch ein neuer Abruf möglich.
+                        Morgen ist automatisch eine neue Aktualisierung möglich.
                       </p>
                     </div>
                   </>
@@ -296,8 +296,8 @@ export function SettingsDrawer({
                       <p className="font-semibold text-slate-900 dark:text-slate-100">
                         {typeof syncStatus?.remaining_pending === 'number' &&
                         syncStatus.remaining_pending > 0
-                          ? `Noch ${syncStatus.remaining_pending} Auktionen ausstehend`
-                          : 'Bereit für manuellen Sync'}
+                          ? `Noch ${syncStatus.remaining_pending} Angebote ausstehend`
+                          : 'Neue Angebote verfügbar'}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         Lädt maximal 50 neue oder geänderte Termine.
@@ -326,10 +326,10 @@ export function SettingsDrawer({
                 )}
                 <span>
                   {isSyncActive
-                    ? 'Synchronisierung läuft…'
+                    ? 'Angebote werden geladen…'
                     : isAllSynced
-                      ? 'Alle synchronisiert'
-                      : 'Nächste 50 synchronisieren'}
+                      ? 'Alle Angebote aktuell'
+                      : 'Nächste 50 Angebote laden'}
                 </span>
               </button>
 
@@ -343,10 +343,10 @@ export function SettingsDrawer({
                 {scrapeTimestamp ? (
                   <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
                     <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span>Stand: {formatDateTime(scrapeTimestamp)}</span>
+                    <span>Letzte Aktualisierung: {formatDateTime(scrapeTimestamp)}</span>
                   </span>
                 ) : (
-                  <span className="text-slate-400 dark:text-slate-500">Noch kein Sync-Zeitstempel</span>
+                  <span className="text-slate-400 dark:text-slate-500">Noch keine Aktualisierung</span>
                 )}
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold">
                   <ShieldCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -463,7 +463,7 @@ export function SettingsDrawer({
               <p className="rounded-lg border border-indigo-200/80 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/40 px-3 py-2 text-[11px] text-indigo-900 dark:text-indigo-200 flex items-start gap-2">
                 <Info className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
-                  Nur für deine Ansicht — der Scraper lädt weiterhin alle verfügbaren Auktionen.
+                  Gilt nur für deine Ansicht — alle Angebote bleiben weiterhin verfügbar.
                 </span>
               </p>
             </div>

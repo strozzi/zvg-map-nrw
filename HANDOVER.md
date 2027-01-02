@@ -39,7 +39,9 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 | [#57](https://github.com/strozzi/zvg-map-nrw/issues/57) | `CLOSED` | [#61](https://github.com/strozzi/zvg-map-nrw/pull/61) | iPhone 16 / iOS Safari Bottom-Navigation-Fix (`100dvh`, `viewport-fit=cover`, Safe-Area-Padding & Kontrast) |
 | [#58](https://github.com/strozzi/zvg-map-nrw/issues/58) | `CLOSED` | [#62](https://github.com/strozzi/zvg-map-nrw/pull/62) | Mobile-Ansicht für Nicht-Techniker vereinfacht (`Schätzwert`-Label, `Ohne Koord.`/`50%/70%`/`AG/AZ` auf Mobil ausgeblendet, klare Filterlabels) |
 | [#59](https://github.com/strozzi/zvg-map-nrw/issues/59) | `CLOSED` | [#63](https://github.com/strozzi/zvg-map-nrw/pull/63) | Desktop-Übersicht entschlackt (ruhiger Header mit `N Angebote` & `Objekte & Karte`, 4 klare Hauptfilter + `Mehr Filter`-Panel) |
-| [#60](https://github.com/strozzi/zvg-map-nrw/issues/60) | `CLOSED` | *aktueller PR* | Alltagssprache & Info-Erklärungen (`DetailDrawer` & `StatsView`), 6 Detail-Diagramme auf Mobil einklappbar |
+| [#60](https://github.com/strozzi/zvg-map-nrw/issues/60) | `CLOSED` | [#64](https://github.com/strozzi/zvg-map-nrw/pull/64) | Alltagssprache & Info-Erklärungen (`DetailDrawer` & `StatsView`), 6 Detail-Diagramme auf Mobil einklappbar |
+| [#65](https://github.com/strozzi/zvg-map-nrw/issues/65) | `CLOSED` | [#68](https://github.com/strozzi/zvg-map-nrw/pull/68) | `MobileBottomNav` entfernt, durch Slide-over Hamburger-Menü (`MobileMenuDrawer.tsx` mit Liste, Karte, Statistiken & Einstellungen) ersetzt (kein iOS-Safari-Überlapp) |
+| [#67](https://github.com/strozzi/zvg-map-nrw/issues/67) | `CLOSED` | *aktueller PR* | Alle „Scraping“- & Technik-Sync-Begriffe aus Menüs & UI-Texten entfernt (`SettingsDrawer.tsx`, `Header.tsx`) |
 
 ---
 

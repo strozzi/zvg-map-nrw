@@ -95,7 +95,7 @@ zvg-map-nrw/
 │   ├── tsconfig.json
 │   ├── index.html
 │   └── src/                  # React 18 + Tailwind + Leaflet + MarkerCluster + Chart.js + Lucide
-│       ├── components/       # Header, MobileBottomNav, FilterBar, ListingCard, MapView, StatsView, ChancenRadar, DetailDrawer, SettingsDrawer, CategoryIcon
+│       ├── components/       # Header, MobileMenuDrawer, FilterBar, ListingCard, MapView, StatsView, ChancenRadar, DetailDrawer, SettingsDrawer, CategoryIcon
 │       └── utils/            # format.ts, markers.ts, settings.ts
 ├── docker/
 │   ├── Dockerfile.webapp     # Multi-Stage (Node 22 -> Python 3.12-slim), 239 MB, UID 1000
