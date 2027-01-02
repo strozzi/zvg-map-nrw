@@ -1,12 +1,5 @@
-import {
-  BarChart3,
-  Clock,
-  Compass,
-  Settings,
-  ShieldCheck,
-} from 'lucide-react';
+import { BarChart3, Compass, Settings } from 'lucide-react';
 import type { AppPage, ScrapeRunInfo, SyncStatus } from '../types';
-import { formatDateTime } from '../utils/format';
 import { BrandLogo, BrandWordmark } from './BrandLogo';
 
 export type MobileView = 'list' | 'map';
@@ -28,20 +21,12 @@ export function Header({
   activePage,
   onPageChange,
   total,
-  geocodedCount,
-  lastScrapeRun,
   isLoading,
   syncStatus,
   syncTriggering,
   hasCustomSettings,
   onOpenSettings,
 }: HeaderProps) {
-  const scrapeTimestamp =
-    syncStatus?.last_run_finished_at ||
-    lastScrapeRun?.finished_at ||
-    lastScrapeRun?.started_at ||
-    null;
-
   const isSyncActive =
     syncStatus?.state === 'running' ||
     syncStatus?.state === 'queued' ||
@@ -55,29 +40,20 @@ export function Header({
       />
       <div className="px-3 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
         {/* Brand + Desktop Nav */}
-        <div className="flex items-center gap-3 lg:gap-5 min-w-0">
+        <div className="flex items-center gap-3 lg:gap-6 min-w-0">
           <button
             type="button"
             onClick={() => onPageChange('discover')}
             className="flex items-center gap-2 sm:gap-3 min-w-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-lg"
-            title="Zur Hauptansicht Entdecken"
+            title="Zur Übersicht Objekte & Karte"
           >
             <BrandLogo size="md" className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm sm:text-lg leading-none truncate">
-                  <BrandWordmark />
-                </h1>
-                <span
-                  className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap"
-                  title="Alle Assets, Fonts und Kartenkacheln werden ausschließlich lokal ausgeliefert (0 externe Requests)."
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                  100% Lokal · DSGVO
-                </span>
-              </div>
+              <h1 className="text-sm sm:text-lg leading-none truncate">
+                <BrandWordmark />
+              </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate hidden sm:block mt-0.5">
-                Öffentliche Zwangsversteigerungen
+                Zwangsversteigerungen einfach finden
               </p>
             </div>
           </button>
@@ -91,20 +67,20 @@ export function Header({
               type="button"
               aria-current={activePage === 'discover' ? 'page' : undefined}
               onClick={() => onPageChange('discover')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 activePage === 'discover'
                   ? 'bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-              Entdecken
+              Objekte &amp; Karte
             </button>
             <button
               type="button"
               aria-current={activePage === 'stats' ? 'page' : undefined}
               onClick={() => onPageChange('stats')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 activePage === 'stats'
                   ? 'bg-gradient-to-r from-indigo-600 via-fuchsia-600 to-amber-500 text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -116,47 +92,20 @@ export function Header({
           </nav>
         </div>
 
-        {/* Stats + Settings */}
+        {/* Single Offer Count + Settings */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Counters */}
-          <div className="hidden md:flex items-center gap-2 text-xs">
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium tabular-nums">
-              <span className="font-bold text-slate-900 dark:text-slate-100">
-                {isLoading ? '…' : total}
-              </span>{' '}
-              Treffer
-            </div>
-            <div
-              className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-indigo-50 via-violet-50 to-fuchsia-50 dark:from-indigo-950/70 dark:via-violet-950/60 dark:to-fuchsia-950/60 border border-violet-200/70 dark:border-violet-800/70 text-violet-700 dark:text-violet-300 font-medium tabular-nums"
-              title="Anzahl der gefilterten Objekte mit gültigen Geokoordinaten auf der Karte"
-            >
-              <span className="font-bold text-fuchsia-700 dark:text-fuchsia-300">
-                {isLoading ? '…' : geocodedCount}
-              </span>{' '}
-              auf Karte
-            </div>
+          <div className="hidden md:flex items-center px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 font-medium tabular-nums">
+            <span className="font-bold text-slate-900 dark:text-slate-100 mr-1">
+              {isLoading ? '…' : total}
+            </span>
+            Angebote
           </div>
 
-          {/* Last Scrape Timestamp */}
-          {scrapeTimestamp && (
-            <div
-              className="hidden xl:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 border-l border-slate-200 dark:border-slate-700 pl-3"
-              title={`Letzter Datenabruf (${lastScrapeRun?.status ?? 'unbekannt'})`}
-            >
-              <Clock
-                className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500"
-                aria-hidden="true"
-              />
-              <span>Stand: {formatDateTime(scrapeTimestamp)}</span>
-            </div>
-          )}
-
-          {/* Unified Settings & Sync Drawer Button */}
           <button
             type="button"
             onClick={onOpenSettings}
-            aria-label="Einstellungen und Synchronisierung öffnen"
-            title="Einstellungen & Sync"
+            aria-label="Einstellungen öffnen"
+            title="Einstellungen & Datenabruf"
             className="relative w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-slate-700 hover:border-violet-300 dark:hover:border-violet-600 hover:text-violet-700 dark:hover:text-violet-300 flex items-center justify-center transition"
           >
             <Settings
