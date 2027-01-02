@@ -26,14 +26,15 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 | [#27](https://github.com/strozzi/zvg-map-nrw/issues/27) | `CLOSED` | [#28](https://github.com/strozzi/zvg-map-nrw/pull/28) | Zustandsloser On-Demand-Stream-Proxy `GET /api/documents/{doc_id}` (setzt `Referer` serverseitig, 0 Disk-Speicherung, SSRF-Guard, Magic-Byte-Sniffing) + überarbeiteter `DetailDrawer`-Footer (AZ-Copy + Portal-Suche) |
 | [#30](https://github.com/strozzi/zvg-map-nrw/issues/30) | `CLOSED` | [#31](https://github.com/strozzi/zvg-map-nrw/pull/31) | DSGVO-Standortsuche (`GET /api/geocode`, Read-Only SQLite + LRU + serverseitiger Nominatim-Fallback), Haversine-Sortierung (`distance_asc`/`distance_desc`), Umkreisfilter (`max_km`), Distanz-Badge, Standort-Pin & `L.circle` auf Karte sowie Multi-Agenten-Workflow in `AGENTS.md` |
 | [#33](https://github.com/strozzi/zvg-map-nrw/issues/33) | `CLOSED` | [#34](https://github.com/strozzi/zvg-map-nrw/pull/34) | Entfernungssortierung bei PLZ ohne Treffer (Auto-Clear von PLZ-`q`, 1-Klick-Leerzustands-Aktionen, klarere Platzhalter, `NOMINATIM_USER_AGENT` in `compose.yaml`) & 25er Infinite-Scroll-Pagination (`limit`/`offset`/`has_more`) |
-| [#35](https://github.com/strozzi/zvg-map-nrw/issues/35) | `CLOSED` | *aktueller PR* | Benachrichtigung & 1-Klick-Filter für heute neu eingelesene Auktionen (`new_today`, `is_new_today`, `new_today_count`, interaktive Header-Pill, Hinweis-Karte, `NEU`-Badge & 60s-Polling) |
+| [#35](https://github.com/strozzi/zvg-map-nrw/issues/35) | `CLOSED` | [#36](https://github.com/strozzi/zvg-map-nrw/pull/36) | Benachrichtigung & 1-Klick-Filter für heute neu eingelesene Auktionen (`new_today`, `is_new_today`, `new_today_count`, interaktive Header-Pill, Hinweis-Karte, `NEU`-Badge & 60s-Polling) |
+| [#38](https://github.com/strozzi/zvg-map-nrw/issues/38) | `CLOSED` | *aktueller PR* | Settings-Menü zum manuellen Sync der nächsten 50 Auktionen (Datei-IPC `/data/.sync_status.json` & `.sync_trigger.json`, `GET /api/sync/status`, `POST /api/sync/trigger`, automatisch ausgegraut bei `all_synced` / laufendem Sync) |
 
 ---
 
 ## 2. Exakter Verifizierungsstatus
 
 ### Automatisierte Tests
-- **Gesamt:** **65 / 65 `pytest`-Tests grün** (`scraper/tests`: 42 passed inkl. Auto-Migration, `backend/tests`: 23 passed inkl. `test_new_today_filter_and_count`).
+- **Gesamt:** **69 / 69 `pytest`-Tests grün** (`scraper/tests`: 42 passed inkl. `.sync_status.json`-Checks, `backend/tests`: 27 passed inkl. `test_sync.py`).
 - **Frontend-Build:** `npm --prefix frontend run build` (`tsc --noEmit && vite build`) fehlerfrei.
 
 ### Letzter erfolgreicher NRW-Scrape & Delta-Scraping-Nachweis

@@ -189,6 +189,12 @@ def test_delta_scraping_skips_unchanged_past_and_respects_cap(tmp_path: Path) ->
         assert s1["items_deferred"] == 1
         assert len(detail_requests) == 1
         assert "zvg_id=101" in detail_requests[0]
+        import json
+
+        st1 = json.loads(config.sync_status_path.read_text(encoding="utf-8"))
+        assert st1["state"] == "idle"
+        assert st1["remaining_pending"] == 1
+        assert st1["all_synced"] is False
 
         # Run 2: 101 unchanged (0 GETs!), cap fetches deferred 102
         detail_requests.clear()
@@ -198,6 +204,10 @@ def test_delta_scraping_skips_unchanged_past_and_respects_cap(tmp_path: Path) ->
         assert s2["items_deferred"] == 0
         assert len(detail_requests) == 1
         assert "zvg_id=102" in detail_requests[0]
+        st2 = json.loads(config.sync_status_path.read_text(encoding="utf-8"))
+        assert st2["state"] == "idle"
+        assert st2["remaining_pending"] == 0
+        assert st2["all_synced"] is True
 
         # Run 3: BOTH unchanged -> ZERO detail GETs!
         detail_requests.clear()

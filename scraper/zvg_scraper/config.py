@@ -86,6 +86,14 @@ class ScraperConfig:
     def heartbeat_path(self) -> Path:
         return self.data_dir / ".scraper_heartbeat"
 
+    @property
+    def sync_status_path(self) -> Path:
+        return self.data_dir / ".sync_status.json"
+
+    @property
+    def sync_trigger_path(self) -> Path:
+        return self.data_dir / ".sync_trigger.json"
+
     @classmethod
     def from_env(cls) -> ScraperConfig:
         """Build configuration from environment variables with safe defaults."""

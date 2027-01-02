@@ -173,3 +173,18 @@ export const INITIAL_FILTER_STATE: FilterState = {
   maxKm: '',
   newToday: false,
 };
+
+export interface SyncStatus {
+  state: 'idle' | 'queued' | 'running';
+  all_synced: boolean;
+  remaining_pending: number | null;
+  last_items_found: number;
+  last_items_inserted: number;
+  last_items_updated: number;
+  max_new_per_run: number;
+  last_run_started_at: string | null;
+  last_run_finished_at: string | null;
+  last_trigger: string | null;
+  last_error: string | null;
+  can_trigger: boolean;
+}

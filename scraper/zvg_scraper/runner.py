@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import random
@@ -120,6 +121,14 @@ def write_heartbeat(heartbeat_path: Path) -> None:
     os.replace(tmp_path, heartbeat_path)
 
 
+def write_sync_status(status_path: Path, payload: dict[str, Any]) -> None:
+    """Atomically write the scraper sync status JSON file for the webapp IPC."""
+    status_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = status_path.with_name(f".{status_path.name}.tmp")
+    tmp_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_path, status_path)
+
+
 def fetch_search_results(
     client: httpx.Client,
     state: str,
@@ -210,6 +219,7 @@ def run_scrape(
     states: list[str] | None = None,
     max_items: int | None = None,
     max_new_per_run: int | None = None,
+    trigger: str = "cli",
     zvg_client: httpx.Client | None = None,
     nominatim_client: httpx.Client | None = None,
     backoff_sleep_fn=time.sleep,
@@ -219,8 +229,26 @@ def run_scrape(
     effective_max_items = config.max_items if max_items is None else max(0, max_items)
     effective_max_new = config.max_new_per_run if max_new_per_run is None else max(0, max_new_per_run)
 
+    started_at_iso = utc_now_iso()
     config.data_dir.mkdir(parents=True, exist_ok=True)
     write_heartbeat(config.heartbeat_path)
+    write_sync_status(
+        config.sync_status_path,
+        {
+            "state": "running",
+            "all_synced": False,
+            "remaining_pending": None,
+            "last_items_found": 0,
+            "last_items_inserted": 0,
+            "last_items_updated": 0,
+            "max_new_per_run": effective_max_new or 50,
+            "last_run_started_at": started_at_iso,
+            "last_run_finished_at": None,
+            "last_trigger": trigger,
+            "last_error": None,
+            "updated_at": started_at_iso,
+        },
+    )
 
     conn = connect_db(config.db_path, schema_path=config.schema_path)
     run_id = start_scrape_run(conn, target_states)
@@ -239,6 +267,8 @@ def run_scrape(
         "geocoded_ok": 0,
         "status": "running",
     }
+    any_aborted_early = False
+    unfetched_due_to_abort = 0
 
     owns_zvg_client = zvg_client is None
     http_client = zvg_client or httpx.Client(
@@ -352,6 +382,8 @@ def run_scrape(
                             consecutive_errors,
                         )
                         aborted_early = True
+                        any_aborted_early = True
+                        unfetched_due_to_abort += len(to_fetch) - idx + 1
                         break
                     continue
                 except Exception as exc:  # noqa: BLE001
@@ -417,7 +449,17 @@ def run_scrape(
                 if cancelled:
                     logger.info("Cancelled %d unseen listings for state=%s", cancelled, state)
 
+        remaining_pending = stats["items_deferred"] + unfetched_due_to_abort
+        all_synced = (
+            effective_max_items == 0
+            and not any_aborted_early
+            and remaining_pending == 0
+            and stats["items_found"] > 0
+        )
+        finished_at_iso = utc_now_iso()
         stats["status"] = "completed"
+        stats["remaining_pending"] = remaining_pending
+        stats["all_synced"] = all_synced
         finish_scrape_run(
             conn,
             run_id,
@@ -429,9 +471,27 @@ def run_scrape(
             docs_indexed=stats["docs_indexed"],
             geocoded_ok=stats["geocoded_ok"],
         )
+        write_sync_status(
+            config.sync_status_path,
+            {
+                "state": "idle",
+                "all_synced": all_synced,
+                "remaining_pending": remaining_pending,
+                "last_items_found": stats["items_found"],
+                "last_items_inserted": stats["items_inserted"],
+                "last_items_updated": stats["items_updated"],
+                "max_new_per_run": effective_max_new or 50,
+                "last_run_started_at": started_at_iso,
+                "last_run_finished_at": finished_at_iso,
+                "last_trigger": trigger,
+                "last_error": None,
+                "updated_at": finished_at_iso,
+            },
+        )
         logger.info("Scrape run #%d completed: %s", run_id, stats)
         return stats
     except Exception as exc:
+        finished_at_iso = utc_now_iso()
         stats["status"] = "failed"
         finish_scrape_run(
             conn,
@@ -444,6 +504,23 @@ def run_scrape(
             docs_indexed=stats["docs_indexed"],
             geocoded_ok=stats["geocoded_ok"],
             error_message=str(exc),
+        )
+        write_sync_status(
+            config.sync_status_path,
+            {
+                "state": "idle",
+                "all_synced": False,
+                "remaining_pending": None,
+                "last_items_found": stats["items_found"],
+                "last_items_inserted": stats["items_inserted"],
+                "last_items_updated": stats["items_updated"],
+                "max_new_per_run": effective_max_new or 50,
+                "last_run_started_at": started_at_iso,
+                "last_run_finished_at": finished_at_iso,
+                "last_trigger": trigger,
+                "last_error": str(exc),
+                "updated_at": finished_at_iso,
+            },
         )
         logger.exception("Scrape run #%d failed: %s", run_id, exc)
         raise

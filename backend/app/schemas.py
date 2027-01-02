@@ -135,3 +135,18 @@ class FiltersResponse(BaseModel):
     new_today_count: int = 0
     new_today_since: str | None = None
     last_scrape_run: ScrapeRunOut | None = None
+
+
+class SyncStatusOut(BaseModel):
+    state: Literal["idle", "queued", "running"] = "idle"
+    all_synced: bool = False
+    remaining_pending: int | None = None
+    last_items_found: int = 0
+    last_items_inserted: int = 0
+    last_items_updated: int = 0
+    max_new_per_run: int = 50
+    last_run_started_at: str | None = None
+    last_run_finished_at: str | None = None
+    last_trigger: str | None = None
+    last_error: str | None = None
+    can_trigger: bool = True
