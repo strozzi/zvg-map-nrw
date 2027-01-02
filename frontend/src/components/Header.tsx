@@ -1,5 +1,6 @@
-import { Clock, List, Map as MapIcon, ShieldCheck } from 'lucide-react';
-import type { ScrapeRunInfo } from '../types';
+import { Clock, Download, List, Map as MapIcon, ShieldCheck } from 'lucide-react';
+import type { ListingSummary, ScrapeRunInfo } from '../types';
+import { exportListingsCsv } from '../utils/exportCsv';
 import { formatDateTime } from '../utils/format';
 
 export type MobileView = 'list' | 'map';
@@ -7,6 +8,7 @@ export type MobileView = 'list' | 'map';
 interface HeaderProps {
   total: number;
   geocodedCount: number;
+  listings: ListingSummary[];
   lastScrapeRun: ScrapeRunInfo | null;
   mobileView: MobileView;
   onMobileViewChange: (view: MobileView) => void;
@@ -16,6 +18,7 @@ interface HeaderProps {
 export function Header({
   total,
   geocodedCount,
+  listings,
   lastScrapeRun,
   mobileView,
   onMobileViewChange,
@@ -81,6 +84,23 @@ export function Header({
             <span>Stand: {formatDateTime(scrapeTimestamp)}</span>
           </div>
         )}
+
+        {/* CSV Export */}
+        <button
+          type="button"
+          onClick={() => exportListingsCsv(listings)}
+          disabled={isLoading || listings.length === 0}
+          title={
+            listings.length === 0
+              ? 'Keine Objekte zum Exportieren vorhanden'
+              : `${listings.length} gefilterte Objekte als CSV exportieren`
+          }
+          aria-label="Trefferliste als CSV exportieren"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition"
+        >
+          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>CSV</span>
+        </button>
 
         {/* Compact mobile badge */}
         <span

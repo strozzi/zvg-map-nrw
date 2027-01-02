@@ -182,6 +182,7 @@ export function App() {
       <Header
         total={total}
         geocodedCount={geocodedCount}
+        listings={listings}
         lastScrapeRun={filterOptions?.last_scrape_run ?? null}
         mobileView={mobileView}
         onMobileViewChange={setMobileView}

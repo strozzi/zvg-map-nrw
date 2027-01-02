@@ -95,10 +95,11 @@
 │       ├── api.ts                      # Fetch-Wrapper für /api/filters, /api/listings, /api/listings/{id}
 │       ├── App.tsx                     # State, debounced Filter, Split-View & Drawer-Synchronisation
 │       ├── utils/
+│       │   ├── exportCsv.ts            # Clientseitiger UTF-8-CSV-Export (BOM, ';', RFC-4180 & Formula-Guard)
 │       │   ├── format.ts               # de-DE EUR/Datum/Dateigröße, Kategorie-Metadaten
 │       │   └── markers.ts              # Kategorien-SVG L.divIcon & Cluster-Icons
 │       └── components/
-│           ├── Header.tsx              # Branding, Treffer-/Kartenzähler, DSGVO-Badge, Mobile-Toggle
+│           ├── Header.tsx              # Branding, Treffer-/Kartenzähler, CSV-Export, DSGVO-Badge, Mobile-Toggle
 │           ├── FilterBar.tsx           # Suche, Amtsgericht-Multi-Select, Chips, Datum/Wert, Status, Sort
 │           ├── ListingCard.tsx         # Listenkarte mit 50/70-%-Kompaktansicht & Auswahl-Highlight
 │           ├── MapView.tsx             # Leaflet + MarkerCluster + /api/tiles/... + Legende + Sync
