@@ -40,13 +40,21 @@ interface FilterBarProps {
 }
 
 const SORT_OPTIONS: { value: SortOption; label: string; requiresLocation?: boolean }[] = [
-  { value: 'termin_asc', label: 'Termin ↑' },
-  { value: 'termin_desc', label: 'Termin ↓' },
-  { value: 'distance_asc', label: 'Entfernung ↑', requiresLocation: true },
-  { value: 'distance_desc', label: 'Entfernung ↓', requiresLocation: true },
-  { value: 'value_asc', label: 'Wert ↑' },
-  { value: 'value_desc', label: 'Wert ↓' },
-  { value: 'updated_desc', label: 'Aktualisiert' },
+  { value: 'termin_asc', label: 'Nächster Termin' },
+  { value: 'termin_desc', label: 'Spätester Termin' },
+  { value: 'distance_asc', label: 'Nächste Entfernung', requiresLocation: true },
+  { value: 'distance_desc', label: 'Weiteste Entfernung', requiresLocation: true },
+  { value: 'value_asc', label: 'Günstigste zuerst' },
+  { value: 'value_desc', label: 'Teuerste zuerst' },
+  { value: 'updated_desc', label: 'Neueste zuerst' },
+];
+
+const BUDGET_SELECT_OPTIONS = [
+  { value: '', label: 'Budget: Egal' },
+  { value: '150000', label: 'Bis 150.000 €' },
+  { value: '250000', label: 'Bis 250.000 €' },
+  { value: '400000', label: 'Bis 400.000 €' },
+  { value: '600000', label: 'Bis 600.000 €' },
 ];
 
 const RADIUS_OPTIONS = [
@@ -142,17 +150,23 @@ export function FilterBar({
     filters.newToday;
 
   const advancedCount =
+    filters.amtsgerichte.length +
+    (filters.status !== INITIAL_FILTER_STATE.status ? 1 : 0) +
+    (filters.refLocation ? 1 : 0) +
+    (filters.maxKm ? 1 : 0) +
     (filters.dateFrom ? 1 : 0) +
     (filters.dateTo ? 1 : 0) +
-    (filters.minValue ? 1 : 0) +
-    (filters.maxValue ? 1 : 0);
+    (filters.minValue ? 1 : 0);
 
   const mobileFilterCount =
     filters.amtsgerichte.length +
     (filters.status !== INITIAL_FILTER_STATE.status ? 1 : 0) +
     (filters.refLocation ? 1 : 0) +
     (filters.maxKm ? 1 : 0) +
-    advancedCount;
+    (filters.dateFrom ? 1 : 0) +
+    (filters.dateTo ? 1 : 0) +
+    (filters.minValue ? 1 : 0) +
+    (filters.maxValue ? 1 : 0);
 
   async function handleLocationSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -275,149 +289,45 @@ export function FilterBar({
           )}
         </button>
 
-        {/* Desktop: Amtsgericht searchable multi-select */}
-        <div className="relative hidden md:block" ref={courtDropdownRef}>
-          <button
-            type="button"
-            onClick={() => setCourtOpen((prev) => !prev)}
-            aria-expanded={courtOpen}
-            aria-haspopup="listbox"
-            className={`h-9 px-3 rounded-lg border text-sm font-medium inline-flex items-center gap-1.5 transition ${
-              filters.amtsgerichte.length > 0
+        {/* Desktop: Quick Budget bis selector */}
+        <div className="relative hidden md:flex items-center shrink-0">
+          <Euro
+            className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-2.5 pointer-events-none"
+            aria-hidden="true"
+          />
+          <select
+            value={
+              BUDGET_SELECT_OPTIONS.some((o) => o.value === filters.maxValue)
+                ? filters.maxValue
+                : filters.maxValue
+            }
+            onChange={(e) => onChange({ ...filters, maxValue: e.target.value })}
+            aria-label="Maximales Budget"
+            className={`h-9 pl-7 pr-7 rounded-lg border text-xs font-medium focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 cursor-pointer appearance-none transition ${
+              filters.maxValue
                 ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200'
-                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700'
+                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
             }`}
           >
-            <Building className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>
-              {filters.amtsgerichte.length === 0
-                ? 'Amtsgericht'
-                : filters.amtsgerichte.length === 1
-                  ? filters.amtsgerichte[0]
-                  : `${filters.amtsgerichte.length} Gerichte`}
-            </span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                courtOpen ? 'rotate-180' : ''
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-
-          {courtOpen && (
-            <div className="absolute left-0 mt-1.5 w-72 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl z-50 overflow-hidden">
-              <div className="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/70">
-                <div className="relative">
-                  <Search
-                    className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="text"
-                    value={courtQuery}
-                    onChange={(e) => setCourtQuery(e.target.value)}
-                    placeholder="Amtsgericht suchen…"
-                    autoFocus
-                    className="w-full h-8 pl-8 pr-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-                {filters.amtsgerichte.length > 0 && (
-                  <div className="mt-1.5 flex items-center justify-between text-[11px] px-1">
-                    <span className="text-indigo-700 dark:text-indigo-300 font-medium">
-                      {filters.amtsgerichte.length} ausgewählt
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onChange({ ...filters, amtsgerichte: [] })}
-                      className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white underline"
-                    >
-                      Alle löschen
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div
-                className="max-h-60 overflow-y-auto zvg-scroll p-1"
-                role="listbox"
-                aria-multiselectable="true"
-              >
-                {amtsgerichte.length === 0 ? (
-                  <p className="px-3 py-4 text-xs text-slate-500 dark:text-slate-400 text-center">
-                    Kein Amtsgericht gefunden
-                  </p>
-                ) : (
-                  amtsgerichte.map((ag) => {
-                    const selected = filters.amtsgerichte.includes(ag.name);
-                    return (
-                      <button
-                        key={ag.name}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        onClick={() => toggleCourt(ag.name)}
-                        className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition ${
-                          selected
-                            ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-900 dark:text-indigo-200 font-medium'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                              selected
-                                ? 'bg-indigo-600 border-indigo-600 text-white'
-                                : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900'
-                            }`}
-                          >
-                            {selected && <Check className="w-3 h-3" />}
-                          </span>
-                          <span className="truncate">{ag.name}</span>
-                        </span>
-                        <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
-                          {ag.count}
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
+            {BUDGET_SELECT_OPTIONS.map((opt) => (
+              <option key={opt.value || 'any'} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+            {filters.maxValue &&
+              !BUDGET_SELECT_OPTIONS.some((o) => o.value === filters.maxValue) && (
+                <option value={filters.maxValue}>
+                  Bis {Number(filters.maxValue).toLocaleString('de-DE')} €
+                </option>
+              )}
+          </select>
+          <ChevronDown
+            className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute right-2 pointer-events-none"
+            aria-hidden="true"
+          />
         </div>
 
-        {/* Desktop: Status segmented toggle */}
-        <div
-          className="hidden md:inline-flex items-center h-9 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700"
-          role="group"
-          aria-label="Status filtern"
-        >
-          {STATUS_OPTIONS.map((opt) => {
-            const active = filters.status === opt.value;
-            const count = filterOptions?.status_counts?.[opt.value];
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => onChange({ ...filters, status: opt.value })}
-                className={`h-full px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1 transition whitespace-nowrap ${
-                  active
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <span>{opt.label}</span>
-                {typeof count === 'number' && (
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums">
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Desktop: Advanced filters toggle (Date & Value) */}
+        {/* Desktop: Mehr Filter toggle (moves Amtsgericht, Status, Standort, Termin & Min-Wert out of Row 1) */}
         <button
           type="button"
           onClick={() => setShowAdvanced((prev) => !prev)}
@@ -429,7 +339,7 @@ export function FilterBar({
           }`}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Termin &amp; Wert</span>
+          <span>Mehr Filter</span>
           {advancedCount > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold leading-none tabular-nums">
               {advancedCount}
@@ -897,81 +807,213 @@ export function FilterBar({
         </div>
       )}
 
-      {/* Desktop: Location / Proximity bar */}
-      <div className="hidden md:flex mt-2 flex-wrap items-center gap-2">
-        <form
-          onSubmit={(e) => void handleLocationSubmit(e)}
-          className="flex items-center gap-1.5 flex-1 min-w-[240px] max-w-md"
-        >
-          <div className="relative flex-1">
-            <MapPin
-              className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={locationInput}
-              onChange={(e) => setLocationInput(e.target.value)}
-              placeholder="Standort / PLZ (nach Entfernung sortieren)…"
-              aria-label="Standort oder PLZ für Entfernungssortierung"
-              className="w-full h-8 pl-8 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={geocoding}
-            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 disabled:opacity-60 inline-flex items-center gap-1 transition shrink-0"
-          >
-            {geocoding ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            <span>Sortieren</span>
-          </button>
-        </form>
+      {/* Desktop: Active location pill when panel is collapsed */}
+      {!showAdvanced && filters.refLocation && (
+        <div className="hidden md:flex mt-2 items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 h-7 pl-2.5 pr-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs font-medium text-indigo-800 dark:text-indigo-200">
+            <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-[240px]">
+              {filters.refLocation.label}
+              {filters.maxKm ? ` · ${filters.maxKm} km` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={handleClearLocation}
+              className="p-0.5 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900"
+              aria-label="Standort entfernen"
+            >
+              <X className="w-3 h-3" aria-hidden="true" />
+            </button>
+          </span>
+        </div>
+      )}
 
-        {filters.refLocation && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 h-8 pl-2.5 pr-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs font-medium text-indigo-800 dark:text-indigo-200 max-w-[260px]">
-              <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{filters.refLocation.label}</span>
+      {/* Desktop: Collapsible "Mehr Filter" panel (Standort, Amtsgericht, Status, Termin & Wert) */}
+      {showAdvanced && (
+        <div className="hidden md:flex mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Standort / Umkreis */}
+            <form
+              onSubmit={(e) => void handleLocationSubmit(e)}
+              className="flex items-center gap-1.5 flex-1 min-w-[240px] max-w-md"
+            >
+              <div className="relative flex-1">
+                <MapPin
+                  className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={locationInput}
+                  onChange={(e) => setLocationInput(e.target.value)}
+                  placeholder="Standort / PLZ (Entfernung)…"
+                  aria-label="Standort oder PLZ für Entfernungssortierung"
+                  className="w-full h-8 pl-8 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 transition"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={geocoding}
+                className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-indigo-400 hover:text-indigo-700 disabled:opacity-60 inline-flex items-center gap-1 transition shrink-0"
+              >
+                {geocoding ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>Sortieren</span>
+              </button>
+            </form>
+
+            {filters.refLocation && (
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 h-8 pl-2.5 pr-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs font-medium text-indigo-800 dark:text-indigo-200 max-w-[220px]">
+                  <span className="truncate">{filters.refLocation.label}</span>
+                  <button
+                    type="button"
+                    onClick={handleClearLocation}
+                    className="p-1 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900"
+                    aria-label="Standort entfernen"
+                  >
+                    <X className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                </span>
+                <select
+                  value={filters.maxKm}
+                  onChange={(e) => onChange({ ...filters, maxKm: e.target.value })}
+                  aria-label="Umkreis filtern"
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
+                >
+                  {RADIUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Amtsgericht multi-select */}
+            <div className="relative" ref={courtDropdownRef}>
               <button
                 type="button"
-                onClick={handleClearLocation}
-                className="p-1 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900 text-indigo-600 dark:text-indigo-300"
-                aria-label="Standort entfernen"
-                title="Standort entfernen"
+                onClick={() => setCourtOpen((prev) => !prev)}
+                aria-expanded={courtOpen}
+                aria-haspopup="listbox"
+                className={`h-8 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition ${
+                  filters.amtsgerichte.length > 0
+                    ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200'
+                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300'
+                }`}
               >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <Building className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {filters.amtsgerichte.length === 0
+                    ? 'Amtsgericht'
+                    : filters.amtsgerichte.length === 1
+                      ? filters.amtsgerichte[0]
+                      : `${filters.amtsgerichte.length} Gerichte`}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                    courtOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
-            </span>
 
-            <select
-              value={filters.maxKm}
-              onChange={(e) => onChange({ ...filters, maxKm: e.target.value })}
-              aria-label="Umkreis filtern"
-              className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
+              {courtOpen && (
+                <div className="absolute left-0 mt-1.5 w-72 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl z-50 overflow-hidden">
+                  <div className="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/70">
+                    <div className="relative">
+                      <Search
+                        className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={courtQuery}
+                        onChange={(e) => setCourtQuery(e.target.value)}
+                        placeholder="Amtsgericht suchen…"
+                        autoFocus
+                        className="w-full h-8 pl-8 pr-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                  </div>
+                  <div className="max-h-56 overflow-y-auto zvg-scroll p-1" role="listbox" aria-multiselectable="true">
+                    {amtsgerichte.length === 0 ? (
+                      <p className="px-3 py-3 text-xs text-slate-500 text-center">Kein Amtsgericht gefunden</p>
+                    ) : (
+                      amtsgerichte.map((ag) => {
+                        const selected = filters.amtsgerichte.includes(ag.name);
+                        return (
+                          <button
+                            key={ag.name}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => toggleCourt(ag.name)}
+                            className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition ${
+                              selected
+                                ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-900 dark:text-indigo-200 font-medium'
+                                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                  selected
+                                    ? 'bg-indigo-600 border-indigo-600 text-white'
+                                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900'
+                                }`}
+                              >
+                                {selected && <Check className="w-3 h-3" />}
+                              </span>
+                              <span className="truncate">{ag.name}</span>
+                            </span>
+                            <span className="text-[11px] text-slate-400 tabular-nums shrink-0">{ag.count}</span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Status toggle */}
+            <div
+              className="inline-flex items-center h-8 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700"
+              role="group"
+              aria-label="Status filtern"
             >
-              {RADIUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              {STATUS_OPTIONS.map((opt) => {
+                const active = filters.status === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onChange({ ...filters, status: opt.value })}
+                    className={`h-full px-2.5 rounded-md text-xs font-medium transition whitespace-nowrap ${
+                      active
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm font-semibold'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {geocodeError && (
+              <span className="text-xs text-red-600 dark:text-red-400 font-medium" role="alert">
+                {geocodeError}
+              </span>
+            )}
           </div>
-        )}
 
-        {geocodeError && (
-          <span className="text-xs text-red-600 dark:text-red-400 font-medium" role="alert">
-            {geocodeError}
-          </span>
-        )}
-      </div>
-
-      {/* Desktop: Collapsible Date & Verkehrswert filters */}
-      {showAdvanced && (
-        <div className="hidden md:flex mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-3">
           <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
             <div>
@@ -1054,6 +1096,7 @@ export function FilterBar({
                 className="h-8 w-32 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 tabular-nums"
               />
             </div>
+          </div>
           </div>
         </div>
       )}
