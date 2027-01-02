@@ -230,3 +230,30 @@ def test_listings_distance_sort_and_max_km_filter(tmp_path: Path) -> None:
     items_rad = r_rad.json()["items"]
     assert [i["id"] for i in items_rad] == ["nw:1001", "nw:1002"]
     assert all(i["distance_km"] is not None and i["distance_km"] <= 25 for i in items_rad)
+
+
+def test_listings_pagination_with_distance_sort(tmp_path: Path) -> None:
+    settings = _make_settings(tmp_path)
+    _seed_db(settings.db_path)
+    client = TestClient(create_app(settings))
+
+    p1 = client.get(
+        "/api/listings",
+        params={"ref_lat": 51.2277, "ref_lon": 6.7735, "sort": "distance_asc", "limit": 2, "offset": 0},
+    ).json()
+    assert p1["total"] == 4
+    assert p1["geocoded_count"] == 3
+    assert p1["limit"] == 2
+    assert p1["offset"] == 0
+    assert p1["has_more"] is True
+    assert [i["id"] for i in p1["items"]] == ["nw:1001", "nw:1002"]
+
+    p2 = client.get(
+        "/api/listings",
+        params={"ref_lat": 51.2277, "ref_lon": 6.7735, "sort": "distance_asc", "limit": 2, "offset": 2},
+    ).json()
+    assert p2["total"] == 4
+    assert p2["limit"] == 2
+    assert p2["offset"] == 2
+    assert p2["has_more"] is False
+    assert [i["id"] for i in p2["items"]] == ["nw:1003", "nw:1004"]

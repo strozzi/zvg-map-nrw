@@ -34,6 +34,8 @@ def list_listings(
     ref_lat: float | None = Query(default=None, ge=-90, le=90),
     ref_lon: float | None = Query(default=None, ge=-180, le=180),
     max_km: float | None = Query(default=None, gt=0, le=1000),
+    limit: int | None = Query(default=None, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     sort: Literal[
         "termin_asc",
         "termin_desc",
@@ -60,6 +62,8 @@ def list_listings(
         ref_lat=ref_lat,
         ref_lon=ref_lon,
         max_km=max_km,
+        limit=limit,
+        offset=offset,
         sort=sort,
     )
 

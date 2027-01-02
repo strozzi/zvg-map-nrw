@@ -18,6 +18,7 @@ services:
       DATA_DIR: /data
       STATIC_DIR: /app/static
       OSM_TILE_USER_AGENT: "${OSM_TILE_USER_AGENT:-ZVG-Map-NRW/1.0 (+https://github.com/strozzi/zvg-map-nrw)}"
+      NOMINATIM_USER_AGENT: "${NOMINATIM_USER_AGENT:-ZVG-Map-NRW/1.0 (+https://github.com/strozzi/zvg-map-nrw)}"
       TILE_CACHE_TTL_DAYS: "${TILE_CACHE_TTL_DAYS:-30}"
     healthcheck:
       test:

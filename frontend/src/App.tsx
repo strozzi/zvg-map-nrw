@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Inbox, Loader2, RefreshCw } from 'lucide-react';
-import { fetchFilters, fetchListingDetail, fetchListings } from './api';
+import { AlertCircle, Inbox, Loader2, MapPin, RefreshCw } from 'lucide-react';
+import {
+  fetchFilters,
+  fetchListingDetail,
+  fetchListings,
+  geocodeLocation,
+} from './api';
 import { DetailDrawer } from './components/DetailDrawer';
 import { FilterBar } from './components/FilterBar';
 import { Header, type MobileView } from './components/Header';
@@ -13,6 +18,8 @@ import {
   type ListingDetail,
   type ListingSummary,
 } from './types';
+
+const PAGE_SIZE = 25;
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -45,8 +52,12 @@ export function App() {
   const [listings, setListings] = useState<ListingSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [geocodedCount, setGeocodedCount] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [emptyActionLoading, setEmptyActionLoading] = useState(false);
+  const [emptyActionError, setEmptyActionError] = useState<string | null>(null);
   const [fitBoundsToken, setFitBoundsToken] = useState(0);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -60,7 +71,10 @@ export function App() {
   const [mobileView, setMobileView] = useState<MobileView>('list');
 
   const cardRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const listScrollRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const isInitialLoadRef = useRef(true);
+  const requestGenRef = useRef(0);
 
   // Load dynamic filter metadata once
   useEffect(() => {
@@ -74,29 +88,41 @@ export function App() {
     return () => controller.abort();
   }, []);
 
-  // Load filtered listings whenever effectiveFilters change
+  // Load first page (25 items) whenever effectiveFilters change
   const loadListings = useCallback(
     async (activeFilters: FilterState, signal?: AbortSignal) => {
+      const gen = ++requestGenRef.current;
       setIsLoading(true);
+      setIsLoadingMore(false);
       setError(null);
+      setEmptyActionError(null);
       try {
-        const res = await fetchListings(activeFilters, signal);
+        const res = await fetchListings(activeFilters, signal, {
+          limit: PAGE_SIZE,
+          offset: 0,
+        });
+        if (gen !== requestGenRef.current) return;
         setListings(res.items);
         setTotal(res.total);
         setGeocodedCount(res.geocoded_count);
+        setHasMore(Boolean(res.has_more));
+        if (listScrollRef.current) {
+          listScrollRef.current.scrollTop = 0;
+        }
         if (isInitialLoadRef.current || activeFilters !== INITIAL_FILTER_STATE) {
           setFitBoundsToken((prev) => prev + 1);
           isInitialLoadRef.current = false;
         }
       } catch (err: unknown) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (gen !== requestGenRef.current) return;
         setError(
           err instanceof Error
             ? err.message
             : 'Fehler beim Laden der Versteigerungsobjekte.',
         );
       } finally {
-        if (!signal?.aborted) {
+        if (gen === requestGenRef.current && !signal?.aborted) {
           setIsLoading(false);
         }
       }
@@ -104,11 +130,64 @@ export function App() {
     [],
   );
 
+  // Load next page (25 items) when scrolling down — does NOT move map bounds
+  const loadMoreListings = useCallback(async () => {
+    if (isLoading || isLoadingMore || !hasMore) return;
+    const gen = requestGenRef.current;
+    const nextOffset = listings.length;
+    setIsLoadingMore(true);
+    try {
+      const res = await fetchListings(effectiveFilters, undefined, {
+        limit: PAGE_SIZE,
+        offset: nextOffset,
+      });
+      if (gen !== requestGenRef.current) return;
+      setListings((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        const merged = [...prev];
+        for (const item of res.items) {
+          if (!seen.has(item.id)) {
+            merged.push(item);
+            seen.add(item.id);
+          }
+        }
+        return merged;
+      });
+      setTotal(res.total);
+      setGeocodedCount(res.geocoded_count);
+      setHasMore(Boolean(res.has_more));
+    } catch {
+      // Keep already loaded items visible; user can retry via button
+    } finally {
+      if (gen === requestGenRef.current) {
+        setIsLoadingMore(false);
+      }
+    }
+  }, [effectiveFilters, hasMore, isLoading, isLoadingMore, listings.length]);
+
   useEffect(() => {
     const controller = new AbortController();
     void loadListings(effectiveFilters, controller.signal);
     return () => controller.abort();
   }, [effectiveFilters, loadListings]);
+
+  // Infinite scroll observer on bottom sentinel
+  useEffect(() => {
+    const root = listScrollRef.current;
+    const target = sentinelRef.current;
+    if (!root || !target || !hasMore || isLoading || isLoadingMore) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadMoreListings();
+        }
+      },
+      { root, rootMargin: '120px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, isLoading, isLoadingMore, loadMoreListings]);
 
   // Load listing detail when selectedId changes
   useEffect(() => {
@@ -217,7 +296,10 @@ export function App() {
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto zvg-scroll p-3 space-y-2.5">
+          <div
+            ref={listScrollRef}
+            className="flex-1 overflow-y-auto zvg-scroll p-3 space-y-2.5"
+          >
             {isLoading && listings.length === 0 ? (
               <div className="py-16 flex flex-col items-center justify-center text-slate-500 gap-2">
                 <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
@@ -249,16 +331,84 @@ export function App() {
                     Keine passenden Objekte gefunden
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
-                    Passe die Suchbegriffe oder Filterkriterien an.
+                    {filters.refLocation && filters.maxKm
+                      ? `Im Umkreis von ${filters.maxKm} km um ${filters.refLocation.label} gibt es aktuell keine Treffer.`
+                      : filters.q.trim() && !filters.refLocation
+                        ? 'Du kannst statt des exakten Textfilters alle Auktionen nach Entfernung sortieren.'
+                        : 'Passe die Suchbegriffe oder Filterkriterien an.'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-                >
-                  Filter zurücksetzen
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {filters.refLocation && filters.maxKm && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          maxKm: '',
+                          sort: 'distance_asc',
+                        }))
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition"
+                    >
+                      <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                      Umkreis aufheben (alle nach Entfernung)
+                    </button>
+                  )}
+                  {filters.q.trim() && !filters.refLocation && (
+                    <button
+                      type="button"
+                      disabled={emptyActionLoading}
+                      onClick={async () => {
+                        const query = filters.q.trim();
+                        setEmptyActionLoading(true);
+                        setEmptyActionError(null);
+                        try {
+                          const loc = await geocodeLocation(query);
+                          setFilters((prev) => ({
+                            ...prev,
+                            q: '',
+                            refLocation: {
+                              query: loc.query,
+                              label: loc.label,
+                              lat: loc.lat,
+                              lon: loc.lon,
+                            },
+                            sort: 'distance_asc',
+                          }));
+                        } catch (err: unknown) {
+                          setEmptyActionError(
+                            err instanceof Error
+                              ? err.message
+                              : 'Standort nicht gefunden.',
+                          );
+                        } finally {
+                          setEmptyActionLoading(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-60 transition"
+                    >
+                      {emptyActionLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      Nach Entfernung ab „{filters.q.trim()}“ sortieren
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    Filter zurücksetzen
+                  </button>
+                </div>
+                {emptyActionError && (
+                  <p className="text-xs text-red-600 font-medium" role="alert">
+                    {emptyActionError}
+                  </p>
+                )}
               </div>
             ) : (
               <>
@@ -277,6 +427,31 @@ export function App() {
                     onSelect={(id) => handleSelect(id, 'list')}
                   />
                 ))}
+
+                {/* Infinite scroll sentinel & pagination footer */}
+                <div
+                  ref={sentinelRef}
+                  className="pt-2 pb-3 flex flex-col items-center gap-2 text-xs text-slate-500"
+                >
+                  <span className="tabular-nums">
+                    {listings.length} von {total} geladen
+                  </span>
+                  {hasMore && (
+                    <button
+                      type="button"
+                      disabled={isLoadingMore}
+                      onClick={() => void loadMoreListings()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 disabled:opacity-60 transition"
+                    >
+                      {isLoadingMore && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      )}
+                      {isLoadingMore
+                        ? 'Lade weitere…'
+                        : `Weitere ${Math.min(PAGE_SIZE, total - listings.length)} laden`}
+                    </button>
+                  )}
+                </div>
               </>
             )}
           </div>
