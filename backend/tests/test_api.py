@@ -513,3 +513,38 @@ def test_new_today_filter_and_count(tmp_path: Path) -> None:
     assert body["total"] == 1
     assert body["items"][0]["id"] == "nw:1001"
     assert body["items"][0]["is_new_today"] is True
+
+
+def test_listings_geocoded_only_filter(tmp_path: Path) -> None:
+    settings = _make_settings(tmp_path)
+    _seed_db(settings.db_path)
+
+    conn = sqlite3.connect(settings.db_path)
+    conn.execute("UPDATE listings SET lat = NULL, lon = NULL WHERE id = 'nw:1001'")
+    conn.commit()
+    conn.close()
+
+    client = TestClient(create_app(settings))
+
+    all_res = client.get("/api/listings", params={"status": "all", "geocoded_only": "true"})
+    assert all_res.status_code == 200
+    all_body = all_res.json()
+    assert all_body["total"] == all_body["geocoded_count"] == len(all_body["items"])
+    assert all_body["has_more"] is False
+    assert all(item["lat"] is not None and item["lon"] is not None for item in all_body["items"])
+    assert "nw:1001" not in [item["id"] for item in all_body["items"]]
+
+    unfiltered_all = client.get("/api/listings", params={"status": "all"}).json()
+    assert unfiltered_all["total"] > all_body["total"]
+
+    active_res = client.get("/api/listings", params={"status": "active", "geocoded_only": "true"})
+    assert active_res.status_code == 200
+    active_body = active_res.json()
+    assert active_body["total"] == active_body["geocoded_count"] == len(active_body["items"])
+    assert active_body["has_more"] is False
+    assert all(
+        item["status"] == "active" and item["lat"] is not None and item["lon"] is not None
+        for item in active_body["items"]
+    )
+    assert "nw:1001" not in [item["id"] for item in active_body["items"]]
+

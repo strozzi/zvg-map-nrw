@@ -37,6 +37,7 @@ def list_listings(
     limit: int | None = Query(default=None, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     new_today: bool = Query(default=False),
+    geocoded_only: bool = Query(default=False),
     sort: Literal[
         "termin_asc",
         "termin_desc",
@@ -66,6 +67,7 @@ def list_listings(
         limit=limit,
         offset=offset,
         new_today=new_today,
+        geocoded_only=geocoded_only,
         sort=sort,
     )
 
