@@ -14,7 +14,7 @@ npm-debug.log*
 
 # Runtime data & secrets
 .env
-data/
+/data/
 *.db
 *.db-shm
 *.db-wal

@@ -1,6 +1,6 @@
 .git
 .gitignore
-data
+/data
 .env
 .env.*
 !.env.example

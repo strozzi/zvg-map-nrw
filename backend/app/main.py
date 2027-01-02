@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 
 from .config import Settings, load_settings
-from .routes import documents, geocode, health, listings, sync, tiles
+from .routes import documents, geocode, health, listings, stats, sync, tiles
 
 
 def _get_settings(request: Request) -> Settings:
@@ -37,6 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(listings.router)
+    app.include_router(stats.router)
     app.include_router(documents.router)
     app.include_router(geocode.router)
     app.include_router(sync.router)

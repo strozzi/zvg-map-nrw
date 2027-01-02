@@ -150,3 +150,105 @@ class SyncStatusOut(BaseModel):
     last_trigger: str | None = None
     last_error: str | None = None
     can_trigger: bool = True
+
+
+class StatsKPIs(BaseModel):
+    total_count: int = 0
+    active_count: int = 0
+    cancelled_count: int = 0
+    new_today_count: int = 0
+    total_volume_eur: float = 0.0
+    median_eur: float | None = None
+    avg_eur: float | None = None
+    cancelled_ratio_pct: float = 0.0
+    avg_lead_time_days: float | None = None
+    no_limits_ratio_pct: float = 0.0
+    docs_ratio_pct: float = 0.0
+    photos_ratio_pct: float = 0.0
+
+
+class RegionDensityItem(BaseModel):
+    region: str
+    count: int
+    population: int | None = None
+    per_100k: float | None = None
+    selected: bool = False
+
+
+class ValueBucketItem(BaseModel):
+    key: str
+    label: str
+    min_eur: float | None = None
+    max_eur: float | None = None
+    count: int
+
+
+class RegionMedianItem(BaseModel):
+    region: str
+    count: int
+    median_eur: float
+    selected: bool = False
+
+
+class CategoryMixItem(BaseModel):
+    key: str
+    label: str
+    count: int
+    share_pct: float
+    median_eur: float | None = None
+
+
+class TimelinePoint(BaseModel):
+    month: str
+    label: str
+    new_count: int
+    cancelled_count: int
+
+
+class CategoryCancelRateItem(BaseModel):
+    key: str
+    label: str
+    cancelled_count: int
+    total_count: int
+    cancel_rate_pct: float
+
+
+class OpportunityItem(BaseModel):
+    id: str
+    amtsgericht: str
+    aktenzeichen: str
+    objektart_kategorie: str
+    objektart_raw: str | None = None
+    adresse: str | None = None
+    ort: str | None = None
+    region: str
+    verkehrswert_eur: float
+    effective_value_eur: float
+    grenze_50_eur: float | None = None
+    grenze_70_eur: float | None = None
+    peer_median_eur: float | None = None
+    discount_pct: float | None = None
+    termin_iso: str | None = None
+    termin_raw: str | None = None
+    wertgrenzen_weggefallen: bool = False
+    doc_count: int = 0
+    has_gutachten: bool = False
+    has_photos: bool = False
+    score: int
+    reasons: list[str] = Field(default_factory=list)
+
+
+class StatsResponse(BaseModel):
+    price_mode: Literal[100, 70, 50] = 100
+    timeframe: Literal["upcoming", "30d", "3m", "12m", "all"] = "all"
+    status: Literal["active", "all"] = "all"
+    population_source: str = "IT.NRW (lokal)"
+    kpis: StatsKPIs
+    density_by_region: list[RegionDensityItem] = Field(default_factory=list)
+    value_buckets: list[ValueBucketItem] = Field(default_factory=list)
+    median_by_region: list[RegionMedianItem] = Field(default_factory=list)
+    by_category: list[CategoryMixItem] = Field(default_factory=list)
+    timeline: list[TimelinePoint] = Field(default_factory=list)
+    cancel_rate_by_category: list[CategoryCancelRateItem] = Field(default_factory=list)
+    opportunities: list[OpportunityItem] = Field(default_factory=list)
+
