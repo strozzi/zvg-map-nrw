@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Euro,
+  Globe,
   Info,
   List,
   Loader2,
@@ -81,7 +82,7 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
 
 const RESET_OPTIONS: { value: ResetBehavior; label: string }[] = [
   { value: 'defaults', label: 'Meine Defaults' },
-  { value: 'all', label: 'Alle NRW' },
+  { value: 'all', label: 'Alle Auktionen' },
 ];
 
 export function SettingsDrawer({
@@ -464,8 +465,36 @@ export function SettingsDrawer({
               <p className="rounded-lg border border-indigo-200/80 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/40 px-3 py-2 text-[11px] text-indigo-900 dark:text-indigo-200 flex items-start gap-2">
                 <Info className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
-                  Nur für deine Ansicht — der Scraper lädt weiterhin ganz NRW.
+                  Nur für deine Ansicht — der Scraper lädt weiterhin alle verfügbaren Auktionen.
                 </span>
+              </p>
+            </div>
+
+            {/* Bundesland (aktuell auf NRW fixiert und ausgegraut) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="settings-bundesland"
+                  className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5"
+                >
+                  <Globe className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+                  <span>Bundesland</span>
+                </label>
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  Vorschau
+                </span>
+              </div>
+              <select
+                id="settings-bundesland"
+                value="nw"
+                disabled
+                aria-disabled="true"
+                className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 text-xs font-medium text-slate-400 dark:text-slate-500 cursor-not-allowed"
+              >
+                <option value="nw">Nordrhein-Westfalen (NRW)</option>
+              </select>
+              <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                Aktuell auf Nordrhein-Westfalen festgelegt — weitere Bundesländer folgen.
               </p>
             </div>
 

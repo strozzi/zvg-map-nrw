@@ -351,14 +351,14 @@ export function MapView({
       <div
         ref={containerRef}
         className="w-full h-full"
-        aria-label="Interaktive Karte der Zwangsversteigerungen in NRW"
+        aria-label="Interaktive Karte der Zwangsversteigerungen"
       />
 
       {/* Reset bounds button */}
       <button
         type="button"
         onClick={handleResetView}
-        title="Auf alle Treffer / NRW zoomen"
+        title="Auf alle Treffer zoomen"
         aria-label="Auf alle Treffer zoomen"
         className="absolute top-[86px] right-[10px] z-[400] w-[34px] h-[34px] rounded-[10px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-[0_4px_12px_rgba(15,23,42,0.08)] flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
       >

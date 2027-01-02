@@ -1,5 +1,6 @@
 import {
   Clock,
+  Gavel,
   List,
   Map as MapIcon,
   Settings,
@@ -51,12 +52,12 @@ export function Header({
       {/* Brand */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
-          <MapIcon className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+          <Gavel className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="text-sm sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
-              ZVG-Map NRW
+              ImmoHammer
             </h1>
             <span
               className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap"
@@ -67,7 +68,7 @@ export function Header({
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 truncate hidden sm:block">
-            Öffentliche Zwangsversteigerungen in Nordrhein-Westfalen
+            Öffentliche Zwangsversteigerungen
           </p>
         </div>
       </div>

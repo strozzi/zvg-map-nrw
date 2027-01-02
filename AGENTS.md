@@ -4,8 +4,8 @@
 
 ## 1. Projektübersicht
 
-- **Name:** ZVG-Map NRW (`strozzi/zvg-map-nrw`)
-- **Funktion:** Ressourcenschonende, **DSGVO-konforme** Webapplikation zur Karten- und Listendarstellung öffentlicher Zwangsversteigerungstermine in Nordrhein-Westfalen (modular erweiterbar auf alle 16 Bundesländer über `SCRAPER_STATES`).
+- **Name:** ImmoHammer (Repo: `strozzi/zvg-map-nrw`, Container: `zvg-webapp` / `zvg-scraper` aus Dockge-Kompatibilitätsgründen unverändert)
+- **Funktion:** Ressourcenschonende, **DSGVO-konforme** Webapplikation zur Karten- und Listendarstellung öffentlicher Zwangsversteigerungstermine (Startregion NRW, modular erweiterbar auf alle 16 Bundesländer über `SCRAPER_STATES`).
 - **Ziel-Hardware:** Ressourcenschonendes Embedded Device (24/7-Betrieb via **Dockge** / Docker Compose).
 - **Laufzeitmodell:** Zwei strikt getrennte Container (Non-Root UID/GID `1000`):
   - `zvg-scraper`: Python-3.12-Intervall-Daemon (`httpx` + `BeautifulSoup`/`lxml`, **kein** Headless-Browser), schreibt in `/data/sqlite.db` (WAL) — **keine** lokalen Dokument-Downloads.
@@ -102,7 +102,7 @@
 │       │   └── settings.ts             # localStorage-Settings (Defaults, Priorität Standort > Amtsgericht, Theme)
 │       └── components/
 │           ├── Header.tsx              # Branding, Treffer-/Kartenzähler, Sync-/Settings-Trigger, Mobile-Toggle
-│           ├── SettingsDrawer.tsx      # Einheitliches Einstellungen-Panel (Defaults, Sync, DSGVO, Hell/Dunkel-Modus)
+│           ├── SettingsDrawer.tsx      # Einheitliches Einstellungen-Panel (Bundesland-Vorschau, Defaults, Sync, DSGVO, Theme)
 │           ├── FilterBar.tsx           # Mobile-First-Filterleiste (klappbare Sekundärfilter) & einziger „Neu heute“-Quick-Filter-Pill
 │           ├── ListingCard.tsx         # Listenkarte mit 50/70-%-Kompaktansicht & Auswahl-Highlight
 │           ├── MapView.tsx             # Leaflet + MarkerCluster + /api/tiles/... + Legende + Sync
