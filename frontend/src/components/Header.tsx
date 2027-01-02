@@ -1,4 +1,4 @@
-import { Clock, List, Map as MapIcon, ShieldCheck } from 'lucide-react';
+import { Clock, List, Map as MapIcon, ShieldCheck, Sparkles } from 'lucide-react';
 import type { ScrapeRunInfo } from '../types';
 import { formatDateTime } from '../utils/format';
 
@@ -11,6 +11,9 @@ interface HeaderProps {
   mobileView: MobileView;
   onMobileViewChange: (view: MobileView) => void;
   isLoading: boolean;
+  newTodayCount: number;
+  newTodayActive: boolean;
+  onToggleNewToday: () => void;
 }
 
 export function Header({
@@ -20,6 +23,9 @@ export function Header({
   mobileView,
   onMobileViewChange,
   isLoading,
+  newTodayCount,
+  newTodayActive,
+  onToggleNewToday,
 }: HeaderProps) {
   const scrapeTimestamp =
     lastScrapeRun?.finished_at || lastScrapeRun?.started_at || null;
@@ -52,6 +58,41 @@ export function Header({
 
       {/* Stats + Mobile View Toggle */}
       <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+        {/* New Today Interactive Pill (Desktop & Mobile) */}
+        {newTodayCount > 0 && (
+          <button
+            type="button"
+            onClick={onToggleNewToday}
+            aria-pressed={newTodayActive}
+            title={
+              newTodayActive
+                ? 'Filter für heutige neue Auktionen aufheben'
+                : 'Nur heute neu eingelesene Auktionen anzeigen'
+            }
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-all whitespace-nowrap ${
+              newTodayActive
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
+            }`}
+          >
+            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+              {!newTodayActive && (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              )}
+              <span
+                className={`relative inline-flex rounded-full h-2 w-2 ${
+                  newTodayActive ? 'bg-white' : 'bg-emerald-500'
+                }`}
+              />
+            </span>
+            <Sparkles className="w-3.5 h-3.5 hidden sm:inline" aria-hidden="true" />
+            <span className="tabular-nums">
+              {newTodayCount} <span className="hidden sm:inline">neu heute</span>
+              <span className="sm:hidden">neu</span>
+            </span>
+          </button>
+        )}
+
         {/* Counters */}
         <div className="hidden md:flex items-center gap-2 text-xs">
           <div className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-medium tabular-nums">

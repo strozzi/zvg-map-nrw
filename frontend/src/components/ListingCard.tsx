@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   MapPin,
   MapPinOff,
+  Sparkles,
 } from 'lucide-react';
 import type { ListingSummary } from '../types';
 import {
@@ -58,6 +59,16 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
               />
               {meta.label}
             </span>
+
+            {listing.is_new_today && !isCancelled && (
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200"
+                title="Heute neu eingelesen"
+              >
+                <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
+                NEU
+              </span>
+            )}
 
             {isCancelled && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200">

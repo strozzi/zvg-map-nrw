@@ -57,6 +57,8 @@ export interface ListingSummary {
   geocode_status: string;
   doc_count: number;
   has_photos: boolean;
+  first_seen_at?: string | null;
+  is_new_today?: boolean;
   source_url: string;
   updated_at: string;
 }
@@ -137,6 +139,8 @@ export interface FiltersResponse {
     min: string | null;
     max: string | null;
   };
+  new_today_count?: number;
+  new_today_since?: string | null;
   last_scrape_run: ScrapeRunInfo | null;
 }
 
@@ -152,6 +156,7 @@ export interface FilterState {
   sort: SortOption;
   refLocation: ReferenceLocation | null;
   maxKm: string;
+  newToday: boolean;
 }
 
 export const INITIAL_FILTER_STATE: FilterState = {
@@ -166,4 +171,5 @@ export const INITIAL_FILTER_STATE: FilterState = {
   sort: 'termin_asc',
   refLocation: null,
   maxKm: '',
+  newToday: false,
 };

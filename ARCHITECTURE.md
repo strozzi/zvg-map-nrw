@@ -80,7 +80,7 @@ zvg-map-nrw/
 │   │   │   ├── geocode.py        # DSGVO-Standortsuche (LRU -> Read-Only SQLite -> Nominatim)
 │   │   │   └── tiles.py
 │   │   └── main.py           # FastAPI App, Security-Header & Static-Serving
-│   └── tests/                # 22 pytest-Tests (inkl. test_documents.py, test_geocode.py & Pagination)
+│   └── tests/                # 23 pytest-Tests (inkl. documents, geocode, pagination, new_today)
 ├── frontend/
 │   ├── package.json
 │   ├── package-lock.json
@@ -144,6 +144,7 @@ Query-Parameter (alle optional und frei kombinierbar):
 - `max_km`: Optionaler Umkreisfilter in Kilometern (`0 < max_km <= 1000`, erfordert `ref_lat`/`ref_lon`)
 - `limit`: Optionale Seitengröße (`1..500`, Frontend nutzt `25` für Infinite-Scroll)
 - `offset`: Optionaler Start-Index (`>= 0`, Standard `0`)
+- `new_today`: Optional (`true`), filtert auf heute (`Europe/Berlin`, Fallback `UTC`) neu eingelesene Objekte (`first_seen_at`)
 - `sort`: `termin_asc` (Standard), `termin_desc`, `value_asc`, `value_desc`, `updated_desc`, `distance_asc`, `distance_desc`
 
 Antwort:
@@ -179,8 +180,10 @@ Antwort:
       "geocode_status": "ok",
       "doc_count": 3,
       "has_photos": false,
+      "first_seen_at": "2027-01-02T08:00:00Z",
+      "is_new_today": true,
       "source_url": "https://www.zvg-portal.de/index.php?button=showZvg&zvg_id=169365&land_abk=nw",
-      "updated_at": "2027-01-01T18:00:00Z"
+      "updated_at": "2027-01-02T08:00:00Z"
     }
   ]
 }
@@ -226,6 +229,8 @@ Liefert dynamische Filteroptionen inkl. Zählern:
 - `status_counts`: `{ "active": 90, "cancelled": 6, "all": 96 }`
 - `value_range`: `{ "min": 15000.0, "max": 2500000.0 }`
 - `date_range`: `{ "min": "2027-01-06", "max": "2027-06-30" }`
+- `new_today_count`: Anzahl aktiver, heute (`Europe/Berlin`) neu eingelesener Auktionen
+- `new_today_since`: Heutiges Datum (`YYYY-MM-DD`)
 - `last_scrape_run`: Objekt mit Zeitstempel und Statistiken des letzten Laufs (`docs_indexed` statt `docs_downloaded`, oder `null`).
 
 ### `GET /api/tiles/{z}/{x}/{y}.png`
