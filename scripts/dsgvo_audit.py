@@ -18,6 +18,8 @@ ALLOWED_SUBSTRINGS = (
     "https://react.dev/errors/",
     "https://reactjs.org/docs/error-decoder.html",
     "https://leafletjs.com",
+    "https://www.chartjs.org",
+    "https://github.com/kurkle/color#readme",
     "https://www.zvg-portal.de",
     "https://openstreetmap.org/copyright",
     "https://www.openstreetmap.org/copyright",

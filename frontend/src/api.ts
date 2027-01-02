@@ -4,6 +4,8 @@ import type {
   ListingDetail,
   ListingsResponse,
   ReferenceLocation,
+  StatsQueryParams,
+  StatsResponse,
   SyncStatus,
 } from './types';
 
@@ -165,6 +167,34 @@ export async function triggerManualSync(): Promise<SyncStatus> {
   }
 
   return (await response.json()) as SyncStatus;
+}
+
+export function buildStatsQuery(params: StatsQueryParams): string {
+  const qs = new URLSearchParams();
+  qs.set('timeframe', params.timeframe);
+  qs.set('status', params.status);
+  qs.set('price_mode', String(params.priceMode));
+
+  if (params.dateFrom) qs.set('date_from', params.dateFrom);
+  if (params.dateTo) qs.set('date_to', params.dateTo);
+  for (const ag of params.amtsgerichte) {
+    qs.append('amtsgericht', ag);
+  }
+  for (const kat of params.kategorien) {
+    qs.append('kategorie', kat);
+  }
+  if (typeof params.maxBudgetEur === 'number' && params.maxBudgetEur > 0) {
+    qs.set('max_budget_eur', String(params.maxBudgetEur));
+  }
+
+  return `/api/stats?${qs.toString()}`;
+}
+
+export function fetchStats(
+  params: StatsQueryParams,
+  signal?: AbortSignal,
+): Promise<StatsResponse> {
+  return fetchJson<StatsResponse>(buildStatsQuery(params), signal);
 }
 
 export { ApiError };

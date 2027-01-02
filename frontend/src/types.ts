@@ -188,3 +188,122 @@ export interface SyncStatus {
   last_error: string | null;
   can_trigger: boolean;
 }
+
+export type AppPage = 'discover' | 'stats';
+
+export type StatsTimeframe = 'upcoming' | '30d' | '3m' | '12m' | 'all';
+export type StatsStatus = 'active' | 'all';
+export type PriceMode = 100 | 70 | 50;
+
+export interface StatsQueryParams {
+  timeframe: StatsTimeframe;
+  dateFrom?: string;
+  dateTo?: string;
+  amtsgerichte: string[];
+  kategorien: string[];
+  status: StatsStatus;
+  priceMode: PriceMode;
+  maxBudgetEur?: number | null;
+}
+
+export interface StatsKPIs {
+  total_count: number;
+  active_count: number;
+  cancelled_count: number;
+  new_today_count: number;
+  total_volume_eur: number;
+  median_eur: number | null;
+  avg_eur: number | null;
+  cancelled_ratio_pct: number;
+  avg_lead_time_days: number | null;
+  no_limits_ratio_pct: number;
+  docs_ratio_pct: number;
+  photos_ratio_pct: number;
+}
+
+export interface RegionDensityItem {
+  region: string;
+  count: number;
+  population: number | null;
+  per_100k: number | null;
+  selected: boolean;
+}
+
+export interface ValueBucketItem {
+  key: string;
+  label: string;
+  min_eur: number | null;
+  max_eur: number | null;
+  count: number;
+}
+
+export interface RegionMedianItem {
+  region: string;
+  count: number;
+  median_eur: number;
+  selected: boolean;
+}
+
+export interface CategoryMixItem {
+  key: string;
+  label: string;
+  count: number;
+  share_pct: number;
+  median_eur: number | null;
+}
+
+export interface TimelinePoint {
+  month: string;
+  label: string;
+  new_count: number;
+  cancelled_count: number;
+}
+
+export interface CategoryCancelRateItem {
+  key: string;
+  label: string;
+  cancelled_count: number;
+  total_count: number;
+  cancel_rate_pct: number;
+}
+
+export interface OpportunityItem {
+  id: string;
+  amtsgericht: string;
+  aktenzeichen: string;
+  objektart_kategorie: string;
+  objektart_raw: string | null;
+  adresse: string | null;
+  ort: string | null;
+  region: string;
+  verkehrswert_eur: number;
+  effective_value_eur: number;
+  grenze_50_eur: number | null;
+  grenze_70_eur: number | null;
+  peer_median_eur: number | null;
+  discount_pct: number | null;
+  termin_iso: string | null;
+  termin_raw: string | null;
+  wertgrenzen_weggefallen: boolean;
+  doc_count: number;
+  has_gutachten: boolean;
+  has_photos: boolean;
+  score: number;
+  reasons: string[];
+}
+
+export interface StatsResponse {
+  price_mode: PriceMode;
+  timeframe: StatsTimeframe;
+  status: StatsStatus;
+  population_source: string;
+  kpis: StatsKPIs;
+  density_by_region: RegionDensityItem[];
+  value_buckets: ValueBucketItem[];
+  median_by_region: RegionMedianItem[];
+  by_category: CategoryMixItem[];
+  timeline: TimelinePoint[];
+  cancel_rate_by_category: CategoryCancelRateItem[];
+  opportunities: OpportunityItem[];
+}
+
