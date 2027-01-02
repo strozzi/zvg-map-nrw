@@ -111,7 +111,7 @@
 │       └── components/
 │           ├── BrandLogo.tsx           # ImmoHammer-Emblem (Indigo->Fuchsia->Amber) & BrandWordmark
 │           ├── Header.tsx              # Branding, Desktop-Nav (Entdecken | Statistiken), Zähler, Settings-Trigger
-│           ├── MobileBottomNav.tsx     # Daumenfreundliche lg:hidden 3-Tab-Nav (Liste · Karte · Statistik)
+│           ├── MobileMenuDrawer.tsx    # Mobile Slide-over Hamburger-Menü (Liste, Karte, Statistiken, Einstellungen)
 │           ├── StatsView.tsx           # Sticky Filter, 4 KPIs, 6 lokale Chart.js-Diagramme, Dark-Mode, Drilldown
 │           ├── ChancenRadar.tsx        # Budget-Quick-Filter, 0–100-Score-Karten, 1-Klick-Details & Karte
 │           ├── SettingsDrawer.tsx      # Einheitliches Einstellungen-Panel (Bundesland-Vorschau, Defaults, Sync, DSGVO, Theme)

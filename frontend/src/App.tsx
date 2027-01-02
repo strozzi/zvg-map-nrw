@@ -456,7 +456,7 @@ export function App() {
       setSyncError(
         err instanceof Error
           ? err.message
-          : 'Synchronisierung konnte nicht gestartet werden.',
+          : 'Aktualisierung konnte nicht gestartet werden.',
       );
       fetchSyncStatus()
         .then((data) => setSyncStatus(data))

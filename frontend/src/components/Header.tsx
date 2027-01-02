@@ -108,7 +108,7 @@ export function Header({
             type="button"
             onClick={onOpenSettings}
             aria-label="Einstellungen öffnen"
-            title="Einstellungen & Datenabruf"
+            title="Einstellungen"
             className="hidden lg:flex relative w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-slate-700 hover:border-violet-300 dark:hover:border-violet-600 hover:text-violet-700 dark:hover:text-violet-300 items-center justify-center transition"
           >
             <Settings
