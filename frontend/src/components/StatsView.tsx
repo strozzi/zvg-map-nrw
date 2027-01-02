@@ -38,6 +38,7 @@ import {
   type ChartConfiguration,
 } from 'chart.js';
 import { fetchStats } from '../api';
+import { ChancenRadar } from './ChancenRadar';
 import type {
   FiltersResponse,
   PriceMode,
@@ -235,9 +236,8 @@ export interface StatsDrilldown {
 interface StatsViewProps {
   filterOptions: FiltersResponse | null;
   onDrilldown: (patch: StatsDrilldown) => void;
-  onStatsLoaded?: (data: StatsResponse) => void;
-  maxBudgetEur?: number | null;
-  children?: ReactNode;
+  onOpenDetail: (id: string) => void;
+  onShowOnMap: (id: string) => void;
 }
 
 const DEFAULT_STATS_PARAMS: StatsQueryParams = {
@@ -251,12 +251,12 @@ const DEFAULT_STATS_PARAMS: StatsQueryParams = {
 export function StatsView({
   filterOptions,
   onDrilldown,
-  onStatsLoaded,
-  maxBudgetEur = null,
-  children,
+  onOpenDetail,
+  onShowOnMap,
 }: StatsViewProps) {
   const isDark = useIsDarkMode();
   const [params, setParams] = useState<StatsQueryParams>(DEFAULT_STATS_PARAMS);
+  const [maxBudgetEur, setMaxBudgetEur] = useState<number | null>(null);
   const [data, setData] = useState<StatsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -280,7 +280,6 @@ export function StatsView({
       .then((res) => {
         setData(res);
         setIsLoading(false);
-        onStatsLoaded?.(res);
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -293,7 +292,7 @@ export function StatsView({
       });
 
     return () => controller.abort();
-  }, [effectiveParams, reloadToken, onStatsLoaded]);
+  }, [effectiveParams, reloadToken]);
 
   // Close court popover on outside click
   useEffect(() => {
@@ -1042,8 +1041,15 @@ export function StatsView({
               </div>
             </div>
 
-            {/* Optional Chancen-Radar slot (Task 3/3) */}
-            {children}
+            {/* Chancen-Radar (Task 3/3) */}
+            <ChancenRadar
+              opportunities={data?.opportunities ?? []}
+              priceMode={params.priceMode}
+              maxBudgetEur={maxBudgetEur}
+              onMaxBudgetChange={setMaxBudgetEur}
+              onOpenDetail={onOpenDetail}
+              onShowOnMap={onShowOnMap}
+            />
 
             {/* Rows 2–4: 6 Chart.js cards */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
