@@ -485,7 +485,7 @@ export function App() {
   );
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+    <div className="h-screen h-[100dvh] flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
       <Header
         activePage={activePage}
         onPageChange={handlePageChange}
