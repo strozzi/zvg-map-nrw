@@ -1,6 +1,6 @@
 # HANDOVER.md — Abschluss-Status & Übergabe an Hermes Agent
 
-**Stand:** 01.01.2027  
+**Stand:** 02.01.2027  
 **Repository:** [strozzi/zvg-map-nrw](https://github.com/strozzi/zvg-map-nrw) (`main`)  
 **Übergabe-Ticket:** [#13](https://github.com/strozzi/zvg-map-nrw/issues/13)
 
@@ -27,7 +27,8 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 | [#30](https://github.com/strozzi/zvg-map-nrw/issues/30) | `CLOSED` | [#31](https://github.com/strozzi/zvg-map-nrw/pull/31) | DSGVO-Standortsuche (`GET /api/geocode`, Read-Only SQLite + LRU + serverseitiger Nominatim-Fallback), Haversine-Sortierung (`distance_asc`/`distance_desc`), Umkreisfilter (`max_km`), Distanz-Badge, Standort-Pin & `L.circle` auf Karte sowie Multi-Agenten-Workflow in `AGENTS.md` |
 | [#33](https://github.com/strozzi/zvg-map-nrw/issues/33) | `CLOSED` | [#34](https://github.com/strozzi/zvg-map-nrw/pull/34) | Entfernungssortierung bei PLZ ohne Treffer (Auto-Clear von PLZ-`q`, 1-Klick-Leerzustands-Aktionen, klarere Platzhalter, `NOMINATIM_USER_AGENT` in `compose.yaml`) & 25er Infinite-Scroll-Pagination (`limit`/`offset`/`has_more`) |
 | [#35](https://github.com/strozzi/zvg-map-nrw/issues/35) | `CLOSED` | [#36](https://github.com/strozzi/zvg-map-nrw/pull/36) | Benachrichtigung & 1-Klick-Filter für heute neu eingelesene Auktionen (`new_today`, `is_new_today`, `new_today_count`, interaktive Header-Pill, Hinweis-Karte, `NEU`-Badge & 60s-Polling) |
-| [#38](https://github.com/strozzi/zvg-map-nrw/issues/38) | `CLOSED` | *aktueller PR* | Settings-Menü zum manuellen Sync der nächsten 50 Auktionen (Datei-IPC `/data/.sync_status.json` & `.sync_trigger.json`, `GET /api/sync/status`, `POST /api/sync/trigger`, automatisch ausgegraut bei `all_synced` / laufendem Sync) |
+| [#38](https://github.com/strozzi/zvg-map-nrw/issues/38) | `CLOSED` | [#39](https://github.com/strozzi/zvg-map-nrw/pull/39) | Settings-Menü zum manuellen Sync der nächsten 50 Auktionen (Datei-IPC `/data/.sync_status.json` & `.sync_trigger.json`, `GET /api/sync/status`, `POST /api/sync/trigger`, automatisch ausgegraut bei `all_synced` / laufendem Sync) |
+| [#40](https://github.com/strozzi/zvg-map-nrw/issues/40) | `CLOSED` | *aktueller PR* | „Neue Auktionen heute“-Toggle dedupliziert (einziger sticky Quick-Filter-Pill an Position #1 in `FilterBar.tsx`) & Mobile-First-Optimierung von `Header.tsx`, `FilterBar.tsx` und `App.tsx` |
 
 ---
 
