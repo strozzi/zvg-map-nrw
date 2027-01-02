@@ -69,7 +69,7 @@
 │   │   └── routes/
 │   │       ├── __init__.py
 │   │       ├── health.py               # GET /api/health
-│   │       ├── listings.py             # GET /api/listings, /api/listings/{id}, /api/filters
+│   │       ├── listings.py             # GET /api/listings (inkl. limit/offset & geocoded_only), /api/listings/{id}, /api/filters
 │   │       ├── documents.py            # GET /api/documents/{doc_id} (On-Demand-Stream-Proxy, 0 Disk)
 │   │       ├── geocode.py              # GET /api/geocode (LRU -> Read-Only SQLite -> Nominatim)
 │   │       ├── sync.py                 # GET /api/sync/status, POST /api/sync/trigger (Datei-IPC)
@@ -95,7 +95,7 @@
 │       ├── vite-env.d.ts               # Vite-Typen
 │       ├── types.ts                    # TypeScript-API-Interfaces
 │       ├── api.ts                      # Fetch-Wrapper für /api/filters, /api/listings, /api/listings/{id}
-│       ├── App.tsx                     # State, debounced Filter, Split-View & Drawer-Synchronisation
+│       ├── App.tsx                     # State, debounced Filter, 25er-Liste vs. volle geokodierte Karte, Split-View & Drawer
 │       ├── utils/
 │       │   ├── format.ts               # de-DE EUR/Datum/Dateigröße, Kategorie-Metadaten
 │       │   └── markers.ts              # Kategorien-SVG L.divIcon & Cluster-Icons

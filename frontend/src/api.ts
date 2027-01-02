@@ -45,6 +45,7 @@ export function fetchFilters(signal?: AbortSignal): Promise<FiltersResponse> {
 export interface PaginationParams {
   limit?: number;
   offset?: number;
+  geocodedOnly?: boolean;
 }
 
 export function buildListingsQuery(
@@ -96,6 +97,9 @@ export function buildListingsQuery(
   }
   if (typeof pagination?.offset === 'number' && pagination.offset > 0) {
     params.set('offset', String(pagination.offset));
+  }
+  if (pagination?.geocodedOnly) {
+    params.set('geocoded_only', 'true');
   }
   if (filters.newToday) {
     params.set('new_today', 'true');

@@ -299,6 +299,7 @@ def query_listings(
     limit: int | None = None,
     offset: int = 0,
     new_today: bool = False,
+    geocoded_only: bool = False,
     sort: str = "termin_asc",
 ) -> ListingsResponse:
     """Query listings with optional combinable filters, distance radius, pagination, and deterministic sorting."""
@@ -319,6 +320,9 @@ def query_listings(
     if new_today:
         conditions.append("l.first_seen_at >= ?")
         params.append(today_start_utc)
+
+    if geocoded_only:
+        conditions.append("l.lat IS NOT NULL AND l.lon IS NOT NULL")
 
     if land_abk:
         conditions.append("LOWER(l.land_abk) = LOWER(?)")

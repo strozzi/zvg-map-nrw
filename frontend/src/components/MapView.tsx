@@ -66,10 +66,34 @@ export function MapView({
   const refCircleRef = useRef<L.Circle | null>(null);
   const listingsByIdRef = useRef<Map<string, ListingSummary>>(new Map());
   const prevSelectedIdRef = useRef<string | null>(null);
+  const pendingFitBoundsRef = useRef(false);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
   const [legendExpanded, setLegendExpanded] = useState(true);
+
+  function fitToCurrentMarkers(options?: { fallbackToNRW?: boolean }) {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const coords: L.LatLngTuple[] = [];
+    for (const item of listings) {
+      if (hasValidCoordinates(item.lat, item.lon)) {
+        coords.push([item.lat!, item.lon!]);
+      }
+    }
+    if (refLocation && hasValidCoordinates(refLocation.lat, refLocation.lon)) {
+      coords.push([refLocation.lat, refLocation.lon]);
+    }
+
+    if (coords.length > 1) {
+      map.fitBounds(L.latLngBounds(coords), { padding: [48, 48], maxZoom: 14 });
+    } else if (coords.length === 1) {
+      map.flyTo(coords[0], 13, { duration: 0.5 });
+    } else if (options?.fallbackToNRW) {
+      map.flyTo(NRW_CENTER, NRW_ZOOM, { duration: 0.5 });
+    }
+  }
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -131,8 +155,13 @@ export function MapView({
     if (!isVisible || !mapRef.current) return;
     const timer = window.setTimeout(() => {
       mapRef.current?.invalidateSize({ animate: false });
+      if (pendingFitBoundsRef.current) {
+        pendingFitBoundsRef.current = false;
+        fitToCurrentMarkers();
+      }
     }, 60);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isVisible]);
 
   // Render reference location marker and optional radius circle (zero external assets)
@@ -242,26 +271,12 @@ export function MapView({
     const map = mapRef.current;
     if (!map || fitBoundsToken === 0) return;
 
-    const coords: L.LatLngTuple[] = [];
-    for (const item of listings) {
-      if (hasValidCoordinates(item.lat, item.lon)) {
-        coords.push([item.lat!, item.lon!]);
-      }
-    }
-    if (refLocation && hasValidCoordinates(refLocation.lat, refLocation.lon)) {
-      coords.push([refLocation.lat, refLocation.lon]);
-    }
-
-    if (coords.length === 0) {
+    if (containerRef.current && containerRef.current.offsetWidth === 0) {
+      pendingFitBoundsRef.current = true;
       return;
     }
 
-    if (coords.length === 1) {
-      map.flyTo(coords[0], 13, { duration: 0.5 });
-    } else {
-      const bounds = L.latLngBounds(coords);
-      map.fitBounds(bounds, { padding: [48, 48], maxZoom: 14 });
-    }
+    fitToCurrentMarkers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitBoundsToken]);
 
@@ -315,21 +330,7 @@ export function MapView({
   }, [selectedId, selectionSource]);
 
   function handleResetView() {
-    const map = mapRef.current;
-    if (!map) return;
-    const coords: L.LatLngTuple[] = [];
-    for (const item of listings) {
-      if (hasValidCoordinates(item.lat, item.lon)) {
-        coords.push([item.lat!, item.lon!]);
-      }
-    }
-    if (coords.length > 1) {
-      map.fitBounds(L.latLngBounds(coords), { padding: [48, 48], maxZoom: 14 });
-    } else if (coords.length === 1) {
-      map.flyTo(coords[0], 13, { duration: 0.5 });
-    } else {
-      map.flyTo(NRW_CENTER, NRW_ZOOM, { duration: 0.5 });
-    }
+    fitToCurrentMarkers({ fallbackToNRW: true });
   }
 
   return (

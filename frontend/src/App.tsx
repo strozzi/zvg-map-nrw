@@ -59,6 +59,7 @@ export function App() {
     null,
   );
   const [listings, setListings] = useState<ListingSummary[]>([]);
+  const [mapListings, setMapListings] = useState<ListingSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [geocodedCount, setGeocodedCount] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -162,15 +163,21 @@ export function App() {
       setError(null);
       setEmptyActionError(null);
       try {
-        const res = await fetchListings(activeFilters, signal, {
-          limit: PAGE_SIZE,
-          offset: 0,
-        });
+        const [listRes, mapRes] = await Promise.all([
+          fetchListings(activeFilters, signal, {
+            limit: PAGE_SIZE,
+            offset: 0,
+          }),
+          fetchListings(activeFilters, signal, {
+            geocodedOnly: true,
+          }),
+        ]);
         if (gen !== requestGenRef.current) return;
-        setListings(res.items);
-        setTotal(res.total);
-        setGeocodedCount(res.geocoded_count);
-        setHasMore(Boolean(res.has_more));
+        setListings(listRes.items);
+        setMapListings(mapRes.items);
+        setTotal(listRes.total);
+        setGeocodedCount(listRes.geocoded_count);
+        setHasMore(Boolean(listRes.has_more));
         if (listScrollRef.current) {
           listScrollRef.current.scrollTop = 0;
         }
@@ -338,8 +345,11 @@ export function App() {
   }, []);
 
   const selectedSummary = useMemo(
-    () => listings.find((item) => item.id === selectedId) ?? null,
-    [listings, selectedId],
+    () =>
+      listings.find((item) => item.id === selectedId) ??
+      mapListings.find((item) => item.id === selectedId) ??
+      null,
+    [listings, mapListings, selectedId],
   );
 
   const registerCardRef = useCallback(
@@ -555,7 +565,7 @@ export function App() {
           }`}
         >
           <MapView
-            listings={listings}
+            listings={mapListings}
             selectedId={selectedId}
             onSelect={handleSelect}
             fitBoundsToken={fitBoundsToken}

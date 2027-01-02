@@ -28,14 +28,15 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 | [#33](https://github.com/strozzi/zvg-map-nrw/issues/33) | `CLOSED` | [#34](https://github.com/strozzi/zvg-map-nrw/pull/34) | Entfernungssortierung bei PLZ ohne Treffer (Auto-Clear von PLZ-`q`, 1-Klick-Leerzustands-Aktionen, klarere Platzhalter, `NOMINATIM_USER_AGENT` in `compose.yaml`) & 25er Infinite-Scroll-Pagination (`limit`/`offset`/`has_more`) |
 | [#35](https://github.com/strozzi/zvg-map-nrw/issues/35) | `CLOSED` | [#36](https://github.com/strozzi/zvg-map-nrw/pull/36) | Benachrichtigung & 1-Klick-Filter für heute neu eingelesene Auktionen (`new_today`, `is_new_today`, `new_today_count`, interaktive Header-Pill, Hinweis-Karte, `NEU`-Badge & 60s-Polling) |
 | [#38](https://github.com/strozzi/zvg-map-nrw/issues/38) | `CLOSED` | [#39](https://github.com/strozzi/zvg-map-nrw/pull/39) | Settings-Menü zum manuellen Sync der nächsten 50 Auktionen (Datei-IPC `/data/.sync_status.json` & `.sync_trigger.json`, `GET /api/sync/status`, `POST /api/sync/trigger`, automatisch ausgegraut bei `all_synced` / laufendem Sync) |
-| [#40](https://github.com/strozzi/zvg-map-nrw/issues/40) | `CLOSED` | *aktueller PR* | „Neue Auktionen heute“-Toggle dedupliziert (einziger sticky Quick-Filter-Pill an Position #1 in `FilterBar.tsx`) & Mobile-First-Optimierung von `Header.tsx`, `FilterBar.tsx` und `App.tsx` |
+| [#40](https://github.com/strozzi/zvg-map-nrw/issues/40) | `CLOSED` | [#41](https://github.com/strozzi/zvg-map-nrw/pull/41) | „Neue Auktionen heute“-Toggle dedupliziert (einziger sticky Quick-Filter-Pill an Position #1 in `FilterBar.tsx`) & Mobile-First-Optimierung von `Header.tsx`, `FilterBar.tsx` und `App.tsx` |
+| [#42](https://github.com/strozzi/zvg-map-nrw/issues/42) | `CLOSED` | *aktueller PR* | Alle gefilterten geokodierten Auktionen auf der Karte laden (`GET /api/listings?geocoded_only=true`, 25er-Pagination nur für Listenansicht, verzögertes `fitBounds` auf Mobil-Tab-Wechsel) |
 
 ---
 
 ## 2. Exakter Verifizierungsstatus
 
 ### Automatisierte Tests
-- **Gesamt:** **69 / 69 `pytest`-Tests grün** (`scraper/tests`: 42 passed inkl. `.sync_status.json`-Checks, `backend/tests`: 27 passed inkl. `test_sync.py`).
+- **Gesamt:** **70 / 70 `pytest`-Tests grün** (`scraper/tests`: 42 passed inkl. `.sync_status.json`-Checks, `backend/tests`: 28 passed inkl. `test_sync.py` & `test_listings_geocoded_only_filter`).
 - **Frontend-Build:** `npm --prefix frontend run build` (`tsc --noEmit && vite build`) fehlerfrei.
 
 ### Letzter erfolgreicher NRW-Scrape & Delta-Scraping-Nachweis
