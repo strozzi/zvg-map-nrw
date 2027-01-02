@@ -98,9 +98,11 @@
 │       ├── App.tsx                     # State, debounced Filter, 25er-Liste vs. volle geokodierte Karte, Split-View & Drawer
 │       ├── utils/
 │       │   ├── format.ts               # de-DE EUR/Datum/Dateigröße, Kategorie-Metadaten
-│       │   └── markers.ts              # Kategorien-SVG L.divIcon & Cluster-Icons
+│       │   ├── markers.ts              # Kategorien-SVG L.divIcon & Cluster-Icons
+│       │   └── settings.ts             # localStorage-Settings (Defaults, Priorität Standort > Amtsgericht, Theme)
 │       └── components/
-│           ├── Header.tsx              # Branding, Treffer-/Kartenzähler, Sync-Menü (inkl. DSGVO-Hinweis mobil), Mobile-Toggle
+│           ├── Header.tsx              # Branding, Treffer-/Kartenzähler, Sync-/Settings-Trigger, Mobile-Toggle
+│           ├── SettingsDrawer.tsx      # Einheitliches Einstellungen-Panel (Defaults, Sync, DSGVO, Hell/Dunkel-Modus)
 │           ├── FilterBar.tsx           # Mobile-First-Filterleiste (klappbare Sekundärfilter) & einziger „Neu heute“-Quick-Filter-Pill
 │           ├── ListingCard.tsx         # Listenkarte mit 50/70-%-Kompaktansicht & Auswahl-Highlight
 │           ├── MapView.tsx             # Leaflet + MarkerCluster + /api/tiles/... + Legende + Sync

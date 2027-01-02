@@ -19,6 +19,7 @@ import { FilterBar } from './components/FilterBar';
 import { Header, type MobileView } from './components/Header';
 import { ListingCard } from './components/ListingCard';
 import { MapView } from './components/MapView';
+import { SettingsDrawer } from './components/SettingsDrawer';
 import {
   INITIAL_FILTER_STATE,
   type FilterState,
@@ -27,6 +28,17 @@ import {
   type ListingSummary,
   type SyncStatus,
 } from './types';
+import {
+  DEFAULT_USER_SETTINGS,
+  applyTheme,
+  buildFilterStateFromSettings,
+  clearUserSettings,
+  hasAnyCustomSettings,
+  hasCustomDefaultFilters,
+  loadUserSettings,
+  saveUserSettings,
+  type UserSettings,
+} from './utils/settings';
 
 const PAGE_SIZE = 25;
 
@@ -40,7 +52,14 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
 }
 
 export function App() {
-  const [filters, setFilters] = useState<FilterState>(INITIAL_FILTER_STATE);
+  const [userSettings, setUserSettings] = useState<UserSettings>(() =>
+    loadUserSettings(),
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const [filters, setFilters] = useState<FilterState>(() =>
+    buildFilterStateFromSettings(loadUserSettings()),
+  );
   const debouncedQuery = useDebouncedValue(filters.q, 250);
   const debouncedMin = useDebouncedValue(filters.minValue, 250);
   const debouncedMax = useDebouncedValue(filters.maxValue, 250);
@@ -83,13 +102,28 @@ export function App() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
 
-  const [mobileView, setMobileView] = useState<MobileView>('list');
+  const [mobileView, setMobileView] = useState<MobileView>(
+    () => loadUserSettings().mobileStartView,
+  );
 
   const cardRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const listScrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const isInitialLoadRef = useRef(true);
   const requestGenRef = useRef(0);
+
+  // Persist user settings and apply theme (reacting to OS scheme when theme === 'system')
+  useEffect(() => {
+    saveUserSettings(userSettings);
+    applyTheme(userSettings.theme);
+
+    if (userSettings.theme !== 'system') return;
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!media) return;
+    const listener = () => applyTheme('system');
+    media.addEventListener('change', listener);
+    return () => media.removeEventListener('change', listener);
+  }, [userSettings]);
 
   // Load dynamic filter metadata and poll every 60s while tab is visible
   useEffect(() => {
@@ -308,8 +342,38 @@ export function App() {
     setSelectionSource(null);
   }, []);
 
+  const hasCustomDefaults = useMemo(
+    () => hasCustomDefaultFilters(userSettings),
+    [userSettings],
+  );
+  const hasCustomSettings = useMemo(
+    () => hasAnyCustomSettings(userSettings),
+    [userSettings],
+  );
+
   const handleResetFilters = useCallback(() => {
+    if (userSettings.resetBehavior === 'defaults' && hasCustomDefaults) {
+      setFilters(buildFilterStateFromSettings(userSettings));
+    } else {
+      setFilters(INITIAL_FILTER_STATE);
+    }
+  }, [userSettings, hasCustomDefaults]);
+
+  const handleShowAll = useCallback(() => {
     setFilters(INITIAL_FILTER_STATE);
+  }, []);
+
+  const handleApplyDefaults = useCallback(() => {
+    setFilters(buildFilterStateFromSettings(userSettings));
+    setSettingsOpen(false);
+  }, [userSettings]);
+
+  const handleResetFactory = useCallback(() => {
+    clearUserSettings();
+    const fresh = { ...DEFAULT_USER_SETTINGS };
+    setUserSettings(fresh);
+    setFilters(INITIAL_FILTER_STATE);
+    setMobileView(fresh.mobileStartView);
   }, []);
 
   const newTodayCount = filterOptions?.new_today_count ?? 0;
@@ -364,7 +428,7 @@ export function App() {
   );
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-slate-50">
+    <div className="h-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
       <Header
         total={total}
         geocodedCount={geocodedCount}
@@ -374,8 +438,8 @@ export function App() {
         isLoading={isLoading}
         syncStatus={syncStatus}
         syncTriggering={syncTriggering}
-        syncError={syncError}
-        onTriggerSync={() => void handleTriggerSync()}
+        hasCustomSettings={hasCustomSettings}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       <FilterBar
@@ -383,8 +447,11 @@ export function App() {
         filterOptions={filterOptions}
         newTodayCount={newTodayCount}
         activeTotal={total}
+        hasCustomDefaults={hasCustomDefaults}
+        resetBehavior={userSettings.resetBehavior}
         onChange={setFilters}
         onReset={handleResetFilters}
+        onShowAll={handleShowAll}
       />
 
       {/* Split-View Main Workspace */}
@@ -392,7 +459,7 @@ export function App() {
         {/* Left List Pane */}
         <section
           aria-label="Liste der Zwangsversteigerungen"
-          className={`w-full lg:w-[440px] xl:w-[480px] shrink-0 border-r border-slate-200 bg-slate-50 flex flex-col min-h-0 ${
+          className={`w-full lg:w-[440px] xl:w-[480px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col min-h-0 ${
             mobileView === 'list' ? 'flex' : 'hidden lg:flex'
           }`}
         >
@@ -401,36 +468,36 @@ export function App() {
             className="flex-1 overflow-y-auto zvg-scroll p-3 space-y-2.5"
           >
             {isLoading && listings.length === 0 ? (
-              <div className="py-16 flex flex-col items-center justify-center text-slate-500 gap-2">
-                <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+              <div className="py-16 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 gap-2">
+                <Loader2 className="w-6 h-6 animate-spin text-indigo-600 dark:text-indigo-400" />
                 <p className="text-sm font-medium">Lade Objekte…</p>
               </div>
             ) : error ? (
-              <div className="rounded-xl border border-red-200 bg-white p-5 text-center space-y-3 mt-4">
+              <div className="rounded-xl border border-red-200 dark:border-red-900 bg-white dark:bg-slate-900 p-5 text-center space-y-3 mt-4">
                 <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Daten konnten nicht geladen werden
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">{error}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{error}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void loadListings(effectiveFilters)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-indigo-700 transition"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Erneut versuchen
                 </button>
               </div>
             ) : listings.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center space-y-3 mt-4">
-                <Inbox className="w-9 h-9 text-slate-300 mx-auto" />
+              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center space-y-3 mt-4">
+                <Inbox className="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto" />
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Keine passenden Objekte gefunden
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     {filters.refLocation && filters.maxKm
                       ? `Im Umkreis von ${filters.maxKm} km um ${filters.refLocation.label} gibt es aktuell keine Treffer.`
                       : filters.q.trim() && !filters.refLocation
@@ -498,14 +565,14 @@ export function App() {
                   )}
                   <button
                     type="button"
-                    onClick={handleResetFilters}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                    onClick={handleShowAll}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                   >
                     Filter zurücksetzen
                   </button>
                 </div>
                 {emptyActionError && (
-                  <p className="text-xs text-red-600 font-medium" role="alert">
+                  <p className="text-xs text-red-600 dark:text-red-400 font-medium" role="alert">
                     {emptyActionError}
                   </p>
                 )}
@@ -513,7 +580,7 @@ export function App() {
             ) : (
               <>
                 {isLoading && (
-                  <div className="flex items-center justify-center gap-1.5 py-1 text-xs text-indigo-600 font-medium">
+                  <div className="flex items-center justify-center gap-1.5 py-1 text-xs text-indigo-600 dark:text-indigo-400 font-medium">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     Aktualisiere…
                   </div>
@@ -531,7 +598,7 @@ export function App() {
                 {/* Infinite scroll sentinel & pagination footer */}
                 <div
                   ref={sentinelRef}
-                  className="pt-2 pb-3 flex flex-col items-center gap-2 text-xs text-slate-500"
+                  className="pt-2 pb-3 flex flex-col items-center gap-2 text-xs text-slate-500 dark:text-slate-400"
                 >
                   <span className="tabular-nums">
                     {listings.length} von {total} geladen
@@ -541,7 +608,7 @@ export function App() {
                       type="button"
                       disabled={isLoadingMore}
                       onClick={() => void loadMoreListings()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 disabled:opacity-60 transition"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 disabled:opacity-60 transition"
                     >
                       {isLoadingMore && (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -560,7 +627,7 @@ export function App() {
         {/* Right Map Pane */}
         <section
           aria-label="Kartenansicht"
-          className={`flex-1 min-w-0 min-h-0 relative bg-slate-200 ${
+          className={`flex-1 min-w-0 min-h-0 relative bg-slate-200 dark:bg-slate-900 ${
             mobileView === 'map' ? 'block' : 'hidden lg:block'
           }`}
         >
@@ -573,6 +640,7 @@ export function App() {
             isVisible={mobileView === 'map'}
             refLocation={filters.refLocation}
             maxKm={filters.maxKm}
+            mobileLegendCollapsed={userSettings.mobileLegendCollapsed}
           />
         </section>
       </main>
@@ -584,6 +652,21 @@ export function App() {
         isLoading={detailLoading}
         error={detailError}
         onClose={handleCloseDetail}
+      />
+
+      <SettingsDrawer
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        settings={userSettings}
+        onChangeSettings={setUserSettings}
+        onApplyDefaults={handleApplyDefaults}
+        onResetFactory={handleResetFactory}
+        filterOptions={filterOptions}
+        lastScrapeRun={filterOptions?.last_scrape_run ?? null}
+        syncStatus={syncStatus}
+        syncTriggering={syncTriggering}
+        syncError={syncError}
+        onTriggerSync={() => void handleTriggerSync()}
       />
     </div>
   );
