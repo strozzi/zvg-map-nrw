@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -45,11 +45,26 @@ export function DetailDrawer({
   error,
   onClose,
 }: DetailDrawerProps) {
-  const [copiedAz, setCopiedAz] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>(
+    'idle',
+  );
+  const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setCopiedAz(false);
+    setCopyStatus('idle');
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
   }, [listingId]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!listingId) return;
@@ -71,15 +86,53 @@ export function DetailDrawer({
     (doc) => doc.url.startsWith('/api/documents/') || isSafeExternalUrl(doc.url),
   );
 
+  function copyTextFallback(text: string): boolean {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.left = '-9999px';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    try {
+      textarea.focus();
+      textarea.select();
+      textarea.setSelectionRange(0, text.length);
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      document.body.removeChild(textarea);
+    }
+  }
+
   async function handleCopyAktenzeichen() {
     if (!item?.aktenzeichen) return;
-    try {
-      await navigator.clipboard.writeText(item.aktenzeichen);
-      setCopiedAz(true);
-      window.setTimeout(() => setCopiedAz(false), 1800);
-    } catch {
-      // Clipboard API may be unavailable on non-HTTPS LAN origins
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(item.aktenzeichen);
+        copied = true;
+      } catch {
+        // Clipboard API may be unavailable on non-HTTPS LAN origins
+      }
     }
+    if (!copied) {
+      copied = copyTextFallback(item.aktenzeichen);
+    }
+
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    setCopyStatus(copied ? 'copied' : 'error');
+    copyTimerRef.current = window.setTimeout(
+      () => {
+        setCopyStatus('idle');
+        copyTimerRef.current = null;
+      },
+      copied ? 1800 : 2500,
+    );
   }
 
   const addressDisplay =
@@ -375,10 +428,15 @@ export function DetailDrawer({
               onClick={handleCopyAktenzeichen}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-400 dark:hover:border-indigo-500 hover:text-indigo-700 dark:hover:text-indigo-300 transition text-xs font-medium"
             >
-              {copiedAz ? (
+              {copyStatus === 'copied' ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   <span>Kopiert</span>
+                </>
+              ) : copyStatus === 'error' ? (
+                <>
+                  <AlertTriangle className="w-3.5 h-3.5 text-red-600 dark:text-red-400" aria-hidden="true" />
+                  <span className="text-red-600 dark:text-red-400">Kopieren fehlgeschlagen</span>
                 </>
               ) : (
                 <>
