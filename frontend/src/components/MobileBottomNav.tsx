@@ -26,9 +26,9 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile Hauptnavigation"
-      className="lg:hidden shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] z-30"
+      className="lg:hidden shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-30"
     >
-      <div className="grid grid-cols-3 gap-1 max-w-md mx-auto">
+      <div className="grid grid-cols-3 gap-1.5 max-w-md mx-auto min-h-[54px]">
         <button
           type="button"
           aria-current={isListActive ? 'page' : undefined}
