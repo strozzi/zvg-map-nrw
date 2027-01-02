@@ -1,0 +1,17 @@
+{
+  "name": "ImmoHammer — Zwangsversteigerungen",
+  "short_name": "ImmoHammer",
+  "description": "DSGVO-konforme Karten- und Listenübersicht öffentlicher Zwangsversteigerungen.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

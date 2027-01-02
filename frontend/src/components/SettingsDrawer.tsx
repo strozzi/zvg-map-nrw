@@ -17,7 +17,6 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  Settings,
   ShieldCheck,
   Sun,
   X,
@@ -33,6 +32,7 @@ import type {
 } from '../types';
 import { CATEGORY_ORDER, formatDateTime, getCategoryMeta } from '../utils/format';
 import type { ResetBehavior, ThemeMode, UserSettings } from '../utils/settings';
+import { BrandLogo } from './BrandLogo';
 import { CategoryIcon } from './CategoryIcon';
 
 interface SettingsDrawerProps {
@@ -224,9 +224,7 @@ export function SettingsDrawer({
         {/* Header */}
         <div className="shrink-0 px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">
-              <Settings className="w-4 h-4" aria-hidden="true" />
-            </div>
+            <BrandLogo size="sm" />
             <div className="min-w-0">
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
                 Einstellungen
@@ -315,7 +313,7 @@ export function SettingsDrawer({
                 onClick={onTriggerSync}
                 className={`w-full h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 border transition ${
                   canTrigger
-                    ? 'bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700 cursor-pointer'
+                    ? 'bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 border-transparent text-white hover:brightness-110 shadow-sm cursor-pointer'
                     : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'
                 }`}
               >
@@ -872,7 +870,7 @@ export function SettingsDrawer({
           <button
             type="button"
             onClick={onApplyDefaults}
-            className="h-9 px-4 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition"
+            className="h-9 px-4 rounded-lg bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white text-xs font-semibold hover:brightness-110 shadow-sm transition"
           >
             Anwenden &amp; Schließen
           </button>

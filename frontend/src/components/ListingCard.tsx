@@ -41,10 +41,11 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
         type="button"
         onClick={() => onSelect(listing.id)}
         aria-pressed={selected}
-        className={`w-full text-left bg-white dark:bg-slate-900 rounded-xl border p-3.5 transition-all group focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+        style={{ borderLeftColor: meta.hex }}
+        className={`w-full text-left bg-white dark:bg-slate-900 rounded-xl border border-l-4 p-3.5 transition-all group focus:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-500 ${
           selected
-            ? 'border-indigo-500 ring-2 ring-indigo-500/20 shadow-md'
-            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm'
+            ? 'border-fuchsia-500 ring-2 ring-fuchsia-500/20 shadow-md'
+            : 'border-slate-200 dark:border-slate-800 hover:border-violet-300 dark:hover:border-violet-700 hover:shadow-sm'
         } ${isCancelled ? 'opacity-80' : ''}`}
       >
         {/* Top Row: Category + Status + Distance */}
@@ -62,7 +63,7 @@ export const ListingCard = forwardRef<HTMLButtonElement, ListingCardProps>(
 
             {listing.is_new_today && !isCancelled && (
               <span
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide bg-gradient-to-r from-emerald-500 to-teal-500 text-white border border-transparent shadow-sm"
                 title="Heute neu eingelesen"
               >
                 <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />

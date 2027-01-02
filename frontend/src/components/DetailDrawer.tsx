@@ -160,15 +160,13 @@ export function DetailDrawer({
               Bewertung &amp; Wertgrenzen
             </h3>
             <div className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/50 p-3">
-                <span className="block text-[11px] font-medium text-indigo-700 dark:text-indigo-300 mb-0.5">
+              <div className="rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white p-3 shadow-md">
+                <span className="block text-[11px] font-medium text-white/85 mb-0.5">
                   Verkehrswert
                 </span>
                 <span
                   className={`text-sm sm:text-base font-bold tabular-nums ${
-                    isCancelled
-                      ? 'text-slate-500 dark:text-slate-400 line-through'
-                      : 'text-indigo-950 dark:text-indigo-100'
+                    isCancelled ? 'text-white/75 line-through' : 'text-white'
                   }`}
                 >
                   {formatEur(item?.verkehrswert_eur)}
@@ -387,7 +385,7 @@ export function DetailDrawer({
             href={ZVG_SEARCH_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-indigo-700 transition shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white text-xs font-semibold hover:brightness-110 shadow-sm transition shrink-0"
           >
             <span>Portal-Suche auf zvg-portal.de</span>
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />

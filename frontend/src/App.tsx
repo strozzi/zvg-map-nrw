@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  Inbox,
   Loader2,
   MapPin,
   RefreshCw,
@@ -492,7 +491,29 @@ export function App() {
               </div>
             ) : listings.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center space-y-3 mt-4">
-                <Inbox className="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto" />
+                <svg
+                  width="120"
+                  height="76"
+                  viewBox="0 0 120 76"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  aria-hidden="true"
+                  className="mx-auto"
+                >
+                  <defs>
+                    <linearGradient id="ih-empty-grad" x1="12" y1="8" x2="108" y2="68" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#4f46e5" />
+                      <stop offset="55%" stopColor="#c026d3" />
+                      <stop offset="100%" stopColor="#f59e0b" />
+                    </linearGradient>
+                  </defs>
+                  <rect x="8" y="10" width="104" height="56" rx="14" stroke="url(#ih-empty-grad)" strokeWidth="2.5" strokeDasharray="6 4" opacity="0.55" />
+                  <path d="M24 50L44 33L62 46L82 26L98 40" stroke="url(#ih-empty-grad)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity="0.45" />
+                  <circle cx="44" cy="33" r="6" fill="#4f46e5" />
+                  <circle cx="82" cy="26" r="7" fill="#c026d3" />
+                  <circle cx="62" cy="46" r="5" fill="#f59e0b" />
+                  <circle cx="82" cy="26" r="2.5" fill="#ffffff" />
+                </svg>
                 <div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Keine passenden Objekte gefunden

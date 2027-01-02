@@ -31,7 +31,8 @@ Alle Kernanforderungen des Master-Prompts wurden im strikten Issue-/Branch-/PR-/
 | [#40](https://github.com/strozzi/zvg-map-nrw/issues/40) | `CLOSED` | [#41](https://github.com/strozzi/zvg-map-nrw/pull/41) | „Neue Auktionen heute“-Toggle dedupliziert (einziger sticky Quick-Filter-Pill an Position #1 in `FilterBar.tsx`) & Mobile-First-Optimierung von `Header.tsx`, `FilterBar.tsx` und `App.tsx` |
 | [#42](https://github.com/strozzi/zvg-map-nrw/issues/42) | `CLOSED` | [#43](https://github.com/strozzi/zvg-map-nrw/pull/43) | Alle gefilterten geokodierten Auktionen auf der Karte laden (`GET /api/listings?geocoded_only=true`, 25er-Pagination nur für Listenansicht, verzögertes `fitBounds` auf Mobil-Tab-Wechsel) |
 | [#44](https://github.com/strozzi/zvg-map-nrw/issues/44) | `CLOSED` | [#45](https://github.com/strozzi/zvg-map-nrw/pull/45) | Einheitliches `SettingsDrawer`-Menü mit allen 10 lokalen Voreinstellungen (Standard-Amtsgerichte, Standard-Standort [überschreibt Amtsgerichte], Objektarten, Budget, Status/Sort, Mobil-Defaults, Reset-Verhalten, integrierter Sync, Werkseinstellungen, Hell/Dunkel/System-Modus) |
-| [#46](https://github.com/strozzi/zvg-map-nrw/issues/46) | `CLOSED` | *aktueller PR* | UI-Rebranding auf **ImmoHammer** (`Gavel`-Icon, `<title>`, neutrale bundesweite Labels) & ausgegraute `Bundesland`-Auswahl (`Nordrhein-Westfalen (NRW)`) in `SettingsDrawer.tsx` |
+| [#46](https://github.com/strozzi/zvg-map-nrw/issues/46) | `CLOSED` | [#47](https://github.com/strozzi/zvg-map-nrw/pull/47) | UI-Rebranding auf **ImmoHammer** (`Gavel`-Icon, `<title>`, neutrale bundesweite Labels) & ausgegraute `Bundesland`-Auswahl (`Nordrhein-Westfalen (NRW)`) in `SettingsDrawer.tsx` |
+| [#48](https://github.com/strozzi/zvg-map-nrw/issues/48) | `CLOSED` | *aktueller PR* | Lebendiges **ImmoHammer**-Branding: Custom-SVG-Logo (`BrandLogo.tsx`, Indigo→Fuchsia→Amber), lokales Favicon/PWA-Manifest (`/icon.svg`, `/manifest.webmanifest`), Gradient-Cluster, Kategorie-Akzentleisten & Empty-State-SVG |
 
 ---
 
@@ -74,6 +75,7 @@ Alle offenen Erweiterungsideen sind als trackbare GitHub-Issues mit dem Label `n
 - [#15](https://github.com/strozzi/zvg-map-nrw/issues/15) — **GitHub Actions CI-Pipeline (`pytest`, Frontend-Build & DSGVO-Audit) + Tile-Cache-Pruning** (`next-phase`, `devops`, `dsgvo`)
 - [#16](https://github.com/strozzi/zvg-map-nrw/issues/16) — **PDF-Vorschau-Modal, Bildergalerie-Lightbox & optionale Volltextsuche in Dokumenten** (`next-phase`, `frontend`, `backend`)
 - [#17](https://github.com/strozzi/zvg-map-nrw/issues/17) — **Suchprofile & optionale Benachrichtigungen (Webhook / ntfy) bei neuen Terminen** (`next-phase`, `backend`, `scraper`)
+- [#49](https://github.com/strozzi/zvg-map-nrw/issues/49) — **Epic: Statistik-Seite, Menü-Integration & Zuschlags-Entscheidungshilfe („Chancen-Radar“)** (`epic`, `next-phase`, `frontend`, `backend`)
 
 ---
 
