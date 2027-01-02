@@ -82,13 +82,16 @@
 │       ├── test_sync.py                # Datei-IPC Status, 202/409 Trigger, all_synced Tages-Reset
 │       └── test_tiles.py               # Koordinaten, MISS->HIT, kein Header-Leak, STALE-Fallback
 ├── frontend/
+│   ├── public/
+│   │   ├── icon.svg                    # Eigenes ImmoHammer-SVG-Logo (Favicon & PWA-Icon, 100 % lokal)
+│   │   └── manifest.webmanifest        # Lokales PWA-Webmanifest (theme_color #7c3aed)
 │   ├── package.json                    # Scripts: dev, build (tsc --noEmit && vite build), preview
 │   ├── package-lock.json               # Fixierter Lockfile-Stand (npm ci)
 │   ├── tsconfig.json                   # TypeScript-Konfiguration
 │   ├── vite.config.ts                  # Vite-Build & Dev-Proxy /api -> http://localhost:8095
 │   ├── tailwind.config.js              # Tailwind CSS 3.4 Konfiguration
 │   ├── postcss.config.js               # PostCSS + Autoprefixer
-│   ├── index.html                      # lang="de", no-referrer, Inline-SVG-Favicon, 0 ext. Links
+│   ├── index.html                      # lang="de", no-referrer, /icon.svg, manifest.webmanifest, 0 ext. Links
 │   └── src/
 │       ├── main.tsx                    # React-Root
 │       ├── index.css                   # Tailwind + lokale Leaflet-/MarkerCluster-CSS & Custom-Styles
@@ -101,6 +104,7 @@
 │       │   ├── markers.ts              # Kategorien-SVG L.divIcon & Cluster-Icons
 │       │   └── settings.ts             # localStorage-Settings (Defaults, Priorität Standort > Amtsgericht, Theme)
 │       └── components/
+│           ├── BrandLogo.tsx           # ImmoHammer-Emblem (Indigo->Fuchsia->Amber) & BrandWordmark
 │           ├── Header.tsx              # Branding, Treffer-/Kartenzähler, Sync-/Settings-Trigger, Mobile-Toggle
 │           ├── SettingsDrawer.tsx      # Einheitliches Einstellungen-Panel (Bundesland-Vorschau, Defaults, Sync, DSGVO, Theme)
 │           ├── FilterBar.tsx           # Mobile-First-Filterleiste (klappbare Sekundärfilter) & einziger „Neu heute“-Quick-Filter-Pill

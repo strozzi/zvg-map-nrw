@@ -179,20 +179,20 @@
 }
 
 .zvg-cluster--sm {
-  background: #4f46e5;
-  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.2), 0 4px 10px rgba(15, 23, 42, 0.22);
+  background: linear-gradient(135deg, #4f46e5, #a855f7);
+  box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.24), 0 4px 10px rgba(15, 23, 42, 0.24);
   font-size: 13px;
 }
 
 .zvg-cluster--md {
-  background: #3730a3;
-  box-shadow: 0 0 0 5px rgba(55, 48, 163, 0.22), 0 4px 12px rgba(15, 23, 42, 0.26);
+  background: linear-gradient(135deg, #7c3aed, #ec4899);
+  box-shadow: 0 0 0 5px rgba(217, 70, 239, 0.24), 0 4px 12px rgba(15, 23, 42, 0.28);
   font-size: 14px;
 }
 
 .zvg-cluster--lg {
-  background: #1e1b4b;
-  box-shadow: 0 0 0 6px rgba(30, 27, 75, 0.24), 0 6px 14px rgba(15, 23, 42, 0.3);
+  background: linear-gradient(135deg, #db2777, #f59e0b);
+  box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.26), 0 6px 14px rgba(15, 23, 42, 0.32);
   font-size: 15px;
 }
 

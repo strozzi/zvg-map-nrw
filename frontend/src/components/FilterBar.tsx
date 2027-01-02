@@ -1075,7 +1075,7 @@ export function FilterBar({
               }
               className={`shrink-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full text-xs font-semibold border transition whitespace-nowrap ${
                 filters.newToday
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm hover:bg-emerald-700'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-transparent shadow-sm hover:brightness-110'
                   : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 hover:border-emerald-300'
               }`}
             >

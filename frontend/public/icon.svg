@@ -1,0 +1,20 @@
+<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ih-icon-grad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="52%" stop-color="#c026d3"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="ih-icon-shine" x1="8" y1="4" x2="40" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="13" fill="url(#ih-icon-grad)"/>
+  <rect width="48" height="26" rx="13" fill="url(#ih-icon-shine)"/>
+  <path d="M9 22L24 9.5L39 22" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="16.2" y="19.8" width="10.8" height="6.4" rx="1.9" transform="rotate(-38 16.2 19.8)" fill="#ffffff"/>
+  <path d="M24.6 23.6L32.8 31.8" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M14 36.8H34" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+  <circle cx="35.5" cy="13.5" r="2.2" fill="#fef08a"/>
+</svg>
