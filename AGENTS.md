@@ -100,8 +100,8 @@
 │       │   ├── format.ts               # de-DE EUR/Datum/Dateigröße, Kategorie-Metadaten
 │       │   └── markers.ts              # Kategorien-SVG L.divIcon & Cluster-Icons
 │       └── components/
-│           ├── Header.tsx              # Branding, Treffer-/Kartenzähler, DSGVO-Badge, Mobile-Toggle
-│           ├── FilterBar.tsx           # Suche, Amtsgericht-Multi-Select, Chips, Datum/Wert, Status, Sort
+│           ├── Header.tsx              # Branding, Treffer-/Kartenzähler, Sync-Menü (inkl. DSGVO-Hinweis mobil), Mobile-Toggle
+│           ├── FilterBar.tsx           # Mobile-First-Filterleiste (klappbare Sekundärfilter) & einziger „Neu heute“-Quick-Filter-Pill
 │           ├── ListingCard.tsx         # Listenkarte mit 50/70-%-Kompaktansicht & Auswahl-Highlight
 │           ├── MapView.tsx             # Leaflet + MarkerCluster + /api/tiles/... + Legende + Sync
 │           ├── DetailDrawer.tsx        # Eckdaten, 50/70-%-Grenzen, Live-Stream-Dokumente, AZ-Copy + Portal-Suche

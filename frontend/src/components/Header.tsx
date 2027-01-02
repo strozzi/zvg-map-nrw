@@ -8,7 +8,6 @@ import {
   RefreshCw,
   Settings,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import type { ScrapeRunInfo, SyncStatus } from '../types';
 import { formatDateTime } from '../utils/format';
@@ -22,9 +21,6 @@ interface HeaderProps {
   mobileView: MobileView;
   onMobileViewChange: (view: MobileView) => void;
   isLoading: boolean;
-  newTodayCount: number;
-  newTodayActive: boolean;
-  onToggleNewToday: () => void;
   syncStatus: SyncStatus | null;
   syncTriggering: boolean;
   syncError: string | null;
@@ -38,9 +34,6 @@ export function Header({
   mobileView,
   onMobileViewChange,
   isLoading,
-  newTodayCount,
-  newTodayActive,
-  onToggleNewToday,
   syncStatus,
   syncTriggering,
   syncError,
@@ -83,15 +76,15 @@ export function Header({
   );
 
   return (
-    <header className="shrink-0 bg-white border-b border-slate-200 px-3 sm:px-5 h-16 flex items-center justify-between gap-3 z-30">
+    <header className="shrink-0 bg-white border-b border-slate-200 px-3 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3 z-30">
       {/* Brand */}
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
-          <MapIcon className="w-5 h-5" aria-hidden="true" />
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <MapIcon className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+            <h1 className="text-sm sm:text-lg font-bold tracking-tight text-slate-900 truncate">
               ZVG-Map NRW
             </h1>
             <span
@@ -110,40 +103,6 @@ export function Header({
 
       {/* Stats + Settings + Mobile View Toggle */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        {/* New Today Interactive Pill (Desktop & Mobile) */}
-        {newTodayCount > 0 && (
-          <button
-            type="button"
-            onClick={onToggleNewToday}
-            aria-pressed={newTodayActive}
-            title={
-              newTodayActive
-                ? 'Filter für heutige neue Auktionen aufheben'
-                : 'Nur heute neu eingelesene Auktionen anzeigen'
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-all whitespace-nowrap ${
-              newTodayActive
-                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
-            }`}
-          >
-            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-              {!newTodayActive && (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              )}
-              <span
-                className={`relative inline-flex rounded-full h-2 w-2 ${
-                  newTodayActive ? 'bg-white' : 'bg-emerald-500'
-                }`}
-              />
-            </span>
-            <Sparkles className="w-3.5 h-3.5 hidden sm:inline" aria-hidden="true" />
-            <span className="tabular-nums">
-              {newTodayCount} <span className="hidden sm:inline">neu heute</span>
-              <span className="sm:hidden">neu</span>
-            </span>
-          </button>
-        )}
 
         {/* Counters */}
         <div className="hidden md:flex items-center gap-2 text-xs">
@@ -310,18 +269,14 @@ export function Header({
                   </p>
                 )}
               </div>
+
+              <div className="px-3.5 py-2 border-t border-slate-100 bg-emerald-50/70 flex items-center gap-1.5 text-[11px] font-medium text-emerald-800">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                <span>100% Lokal · DSGVO (0 externe Requests)</span>
+              </div>
             </div>
           )}
         </div>
-
-        {/* Compact mobile badge */}
-        <span
-          className="inline-flex sm:hidden items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
-          title="100% Lokal · DSGVO"
-        >
-          <ShieldCheck className="w-3 h-3" aria-hidden="true" />
-          DSGVO
-        </span>
 
         {/* Mobile List / Map Toggle */}
         <div
@@ -334,7 +289,7 @@ export function Header({
             role="tab"
             aria-selected={mobileView === 'list'}
             onClick={() => onMobileViewChange('list')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
               mobileView === 'list'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -351,7 +306,7 @@ export function Header({
             role="tab"
             aria-selected={mobileView === 'map'}
             onClick={() => onMobileViewChange('map')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
               mobileView === 'map'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'

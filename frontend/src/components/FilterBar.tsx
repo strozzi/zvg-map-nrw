@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { geocodeLocation } from '../api';
@@ -28,6 +29,8 @@ import { CategoryIcon } from './CategoryIcon';
 interface FilterBarProps {
   filters: FilterState;
   filterOptions: FiltersResponse | null;
+  newTodayCount: number;
+  activeTotal: number;
   onChange: (next: FilterState) => void;
   onReset: () => void;
 }
@@ -59,12 +62,15 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 export function FilterBar({
   filters,
   filterOptions,
+  newTodayCount,
+  activeTotal,
   onChange,
   onReset,
 }: FilterBarProps) {
   const [courtOpen, setCourtOpen] = useState(false);
   const [courtQuery, setCourtQuery] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [locationInput, setLocationInput] = useState('');
   const [geocoding, setGeocoding] = useState(false);
   const [geocodeError, setGeocodeError] = useState<string | null>(null);
@@ -133,6 +139,13 @@ export function FilterBar({
     (filters.dateTo ? 1 : 0) +
     (filters.minValue ? 1 : 0) +
     (filters.maxValue ? 1 : 0);
+
+  const mobileFilterCount =
+    filters.amtsgerichte.length +
+    (filters.status !== INITIAL_FILTER_STATE.status ? 1 : 0) +
+    (filters.refLocation ? 1 : 0) +
+    (filters.maxKm ? 1 : 0) +
+    advancedCount;
 
   async function handleLocationSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -203,30 +216,30 @@ export function FilterBar({
 
   return (
     <section
-      className="shrink-0 bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 z-20"
+      className="shrink-0 bg-white border-b border-slate-200 px-3 sm:px-5 py-2 sm:py-2.5 z-20"
       aria-label="Filterleiste"
     >
-      {/* Row 1: Primary controls */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Row 1: Primary controls (single compact row on mobile, full toolbar on md+) */}
+      <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 sm:gap-2">
         {/* Search input */}
-        <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+        <div className="relative flex-1 min-w-0 md:min-w-[200px] md:max-w-xs">
           <Search
-            className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-4 h-4 text-slate-400 absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
           />
           <input
             type="search"
             value={filters.q}
             onChange={(e) => onChange({ ...filters, q: e.target.value })}
-            placeholder="Freitext: Aktenzeichen, Objekt, Ort…"
+            placeholder="Suche: Ort, Objekt, AZ…"
             aria-label="Freitextsuche"
-            className="w-full h-9 pl-9 pr-8 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+            className="w-full h-9 pl-8 sm:pl-9 pr-7 sm:pr-8 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
           />
           {filters.q && (
             <button
               type="button"
               onClick={() => onChange({ ...filters, q: '' })}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5"
+              className="absolute right-1.5 sm:right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
               aria-label="Suche leeren"
             >
               <X className="w-3.5 h-3.5" />
@@ -234,8 +247,29 @@ export function FilterBar({
           )}
         </div>
 
-        {/* Amtsgericht searchable multi-select */}
-        <div className="relative" ref={courtDropdownRef}>
+        {/* Mobile-only collapsible secondary filters button */}
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen((prev) => !prev)}
+          aria-expanded={mobileFiltersOpen}
+          aria-label="Weitere Filter öffnen oder schließen"
+          className={`md:hidden h-9 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition ${
+            mobileFiltersOpen || mobileFilterCount > 0
+              ? 'bg-slate-900 border-slate-900 text-white'
+              : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+          }`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Filter</span>
+          {mobileFilterCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold leading-none tabular-nums">
+              {mobileFilterCount}
+            </span>
+          )}
+        </button>
+
+        {/* Desktop: Amtsgericht searchable multi-select */}
+        <div className="relative hidden md:block" ref={courtDropdownRef}>
           <button
             type="button"
             onClick={() => setCourtOpen((prev) => !prev)}
@@ -345,9 +379,9 @@ export function FilterBar({
           )}
         </div>
 
-        {/* Status segmented toggle */}
+        {/* Desktop: Status segmented toggle */}
         <div
-          className="inline-flex items-center h-9 bg-slate-100 p-0.5 rounded-lg border border-slate-200"
+          className="hidden md:inline-flex items-center h-9 bg-slate-100 p-0.5 rounded-lg border border-slate-200"
           role="group"
           aria-label="Status filtern"
         >
@@ -376,12 +410,12 @@ export function FilterBar({
           })}
         </div>
 
-        {/* Advanced filters toggle (Date & Value) */}
+        {/* Desktop: Advanced filters toggle (Date & Value) */}
         <button
           type="button"
           onClick={() => setShowAdvanced((prev) => !prev)}
           aria-expanded={showAdvanced}
-          className={`h-9 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition ${
+          className={`hidden md:inline-flex h-9 px-3 rounded-lg border text-xs font-medium items-center gap-1.5 transition ${
             showAdvanced || advancedCount > 0
               ? 'bg-slate-900 border-slate-900 text-white'
               : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
@@ -397,9 +431,9 @@ export function FilterBar({
         </button>
 
         {/* Sort selector */}
-        <div className="relative flex items-center ml-auto">
+        <div className="relative flex items-center shrink-0 md:ml-auto">
           <ArrowUpDown
-            className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none"
+            className="w-3.5 h-3.5 text-slate-400 absolute left-2 sm:left-2.5 pointer-events-none"
             aria-hidden="true"
           />
           <select
@@ -408,7 +442,7 @@ export function FilterBar({
               onChange({ ...filters, sort: e.target.value as SortOption })
             }
             aria-label="Sortierung"
-            className="h-9 pl-8 pr-7 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 cursor-pointer appearance-none"
+            className="h-9 max-w-[116px] sm:max-w-none pl-7 sm:pl-8 pr-6 sm:pr-7 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 cursor-pointer appearance-none truncate"
           >
             {SORT_OPTIONS.map((opt) => (
               <option
@@ -421,12 +455,12 @@ export function FilterBar({
             ))}
           </select>
           <ChevronDown
-            className="w-3.5 h-3.5 text-slate-400 absolute right-2 pointer-events-none"
+            className="w-3.5 h-3.5 text-slate-400 absolute right-1.5 sm:right-2 pointer-events-none"
             aria-hidden="true"
           />
         </div>
 
-        {/* Reset button */}
+        {/* Reset button (icon-only on mobile, text on sm+) */}
         {hasActiveFilters && (
           <button
             type="button"
@@ -435,7 +469,9 @@ export function FilterBar({
               setGeocodeError(null);
               onReset();
             }}
-            className="h-9 px-2.5 rounded-lg text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 inline-flex items-center gap-1 transition"
+            aria-label="Alle Filter zurücksetzen"
+            title="Zurücksetzen"
+            className="h-9 w-9 sm:w-auto sm:px-2.5 rounded-lg text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 inline-flex items-center justify-center gap-1 shrink-0 transition"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Zurücksetzen</span>
@@ -443,8 +479,371 @@ export function FilterBar({
         )}
       </div>
 
-      {/* Location / Proximity bar */}
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      {/* Mobile active-filter context pills when secondary panel is collapsed */}
+      {!mobileFiltersOpen && mobileFilterCount > 0 && (
+        <div className="md:hidden mt-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {filters.refLocation && (
+            <button
+              type="button"
+              onClick={handleClearLocation}
+              className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] font-medium text-indigo-800"
+            >
+              <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span className="max-w-[140px] truncate">
+                {filters.refLocation.label}
+                {filters.maxKm ? ` · ${filters.maxKm} km` : ''}
+              </span>
+              <X className="w-3 h-3 shrink-0" aria-hidden="true" />
+            </button>
+          )}
+          {filters.status !== INITIAL_FILTER_STATE.status && (
+            <button
+              type="button"
+              onClick={() =>
+                onChange({ ...filters, status: INITIAL_FILTER_STATE.status })
+              }
+              className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700"
+            >
+              <span>
+                Status:{' '}
+                {STATUS_OPTIONS.find((s) => s.value === filters.status)?.label}
+              </span>
+              <X className="w-3 h-3 shrink-0" aria-hidden="true" />
+            </button>
+          )}
+          {filters.amtsgerichte.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange({ ...filters, amtsgerichte: [] })}
+              className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] font-medium text-indigo-800"
+            >
+              <Building className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>
+                {filters.amtsgerichte.length === 1
+                  ? filters.amtsgerichte[0]
+                  : `${filters.amtsgerichte.length} Gerichte`}
+              </span>
+              <X className="w-3 h-3 shrink-0" aria-hidden="true" />
+            </button>
+          )}
+          {advancedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(true)}
+              className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700"
+            >
+              <Calendar className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Termin/Wert ({advancedCount})</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Mobile collapsible secondary filter panel */}
+      {mobileFiltersOpen && (
+        <div className="md:hidden mt-2.5 pt-2.5 border-t border-slate-100 space-y-3 max-h-[65vh] overflow-y-auto zvg-scroll">
+          {/* Standort / PLZ */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="mobile-location-input"
+              className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500"
+            >
+              Standort / PLZ (Entfernungssortierung)
+            </label>
+            <form
+              onSubmit={(e) => void handleLocationSubmit(e)}
+              className="flex items-center gap-1.5"
+            >
+              <div className="relative flex-1 min-w-0">
+                <MapPin
+                  className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="mobile-location-input"
+                  type="text"
+                  value={locationInput}
+                  onChange={(e) => setLocationInput(e.target.value)}
+                  placeholder="z. B. 40213 oder Dortmund…"
+                  className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={geocoding}
+                className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 disabled:opacity-60 inline-flex items-center gap-1 shrink-0"
+              >
+                {geocoding ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>Sortieren</span>
+              </button>
+            </form>
+            {filters.refLocation && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 h-8 pl-2.5 pr-1 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-medium text-indigo-800 max-w-full">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{filters.refLocation.label}</span>
+                  <button
+                    type="button"
+                    onClick={handleClearLocation}
+                    className="p-1 rounded hover:bg-indigo-100 text-indigo-600"
+                    aria-label="Standort entfernen"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </span>
+                <select
+                  value={filters.maxKm}
+                  onChange={(e) => onChange({ ...filters, maxKm: e.target.value })}
+                  aria-label="Umkreis filtern"
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500"
+                >
+                  {RADIUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {geocodeError && (
+              <p className="text-xs text-red-600 font-medium" role="alert">
+                {geocodeError}
+              </p>
+            )}
+          </div>
+
+          {/* Status full-width segmented control */}
+          <div className="space-y-1">
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              Status
+            </span>
+            <div
+              className="grid grid-cols-3 h-9 bg-slate-100 p-0.5 rounded-lg border border-slate-200"
+              role="group"
+              aria-label="Status filtern"
+            >
+              {STATUS_OPTIONS.map((opt) => {
+                const active = filters.status === opt.value;
+                const count = filterOptions?.status_counts?.[opt.value];
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onChange({ ...filters, status: opt.value })}
+                    className={`h-full px-2 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1 transition whitespace-nowrap ${
+                      active
+                        ? 'bg-white text-slate-900 shadow-sm font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {typeof count === 'number' && (
+                      <span className="text-[10px] text-slate-400 tabular-nums">
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Searchable Amtsgericht checklist */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                Amtsgericht
+                {filters.amtsgerichte.length > 0
+                  ? ` (${filters.amtsgerichte.length})`
+                  : ''}
+              </span>
+              {filters.amtsgerichte.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...filters, amtsgerichte: [] })}
+                  className="text-[11px] text-indigo-700 font-medium underline"
+                >
+                  Auswahl löschen
+                </button>
+              )}
+            </div>
+            <div className="relative">
+              <Search
+                className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={courtQuery}
+                onChange={(e) => setCourtQuery(e.target.value)}
+                placeholder="Amtsgericht suchen…"
+                className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500"
+              />
+            </div>
+            <div
+              className="max-h-44 overflow-y-auto zvg-scroll rounded-lg border border-slate-200 bg-white p-1"
+              role="listbox"
+              aria-multiselectable="true"
+            >
+              {amtsgerichte.length === 0 ? (
+                <p className="px-3 py-3 text-xs text-slate-500 text-center">
+                  Kein Amtsgericht gefunden
+                </p>
+              ) : (
+                amtsgerichte.map((ag) => {
+                  const selected = filters.amtsgerichte.includes(ag.name);
+                  return (
+                    <button
+                      key={ag.name}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => toggleCourt(ag.name)}
+                      className={`w-full px-2.5 py-2 rounded-lg text-xs flex items-center justify-between gap-2 transition ${
+                        selected
+                          ? 'bg-indigo-50 text-indigo-900 font-medium'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                            selected
+                              ? 'bg-indigo-600 border-indigo-600 text-white'
+                              : 'border-slate-300 bg-white'
+                          }`}
+                        >
+                          {selected && <Check className="w-3 h-3" />}
+                        </span>
+                        <span className="truncate">{ag.name}</span>
+                      </span>
+                      <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+                        {ag.count}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* 2-col Termin ab / bis */}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label
+                htmlFor="mobile-filter-date-from"
+                className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5"
+              >
+                Termin ab
+              </label>
+              <input
+                id="mobile-filter-date-from"
+                type="date"
+                value={filters.dateFrom}
+                onChange={(e) =>
+                  onChange({ ...filters, dateFrom: e.target.value })
+                }
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="mobile-filter-date-to"
+                className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5"
+              >
+                Termin bis
+              </label>
+              <input
+                id="mobile-filter-date-to"
+                type="date"
+                value={filters.dateTo}
+                onChange={(e) =>
+                  onChange({ ...filters, dateTo: e.target.value })
+                }
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-500"
+              />
+            </div>
+          </div>
+
+          {/* 2-col Verkehrswert min / max */}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label
+                htmlFor="mobile-filter-min-val"
+                className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5"
+              >
+                Wert min. (€)
+              </label>
+              <input
+                id="mobile-filter-min-val"
+                type="number"
+                min={0}
+                step={10000}
+                placeholder="z. B. 50000"
+                value={filters.minValue}
+                onChange={(e) =>
+                  onChange({ ...filters, minValue: e.target.value })
+                }
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 tabular-nums"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="mobile-filter-max-val"
+                className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5"
+              >
+                Wert max. (€)
+              </label>
+              <input
+                id="mobile-filter-max-val"
+                type="number"
+                min={0}
+                step={10000}
+                placeholder="z. B. 500000"
+                value={filters.maxValue}
+                onChange={(e) =>
+                  onChange({ ...filters, maxValue: e.target.value })
+                }
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 tabular-nums"
+              />
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setLocationInput('');
+                  setGeocodeError(null);
+                  onReset();
+                }}
+                className="h-9 px-3 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:text-red-700 hover:border-red-200 hover:bg-red-50 inline-flex items-center gap-1"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Zurücksetzen</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(false)}
+              className="h-9 px-4 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
+            >
+              Fertig ({activeTotal})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop: Location / Proximity bar */}
+      <div className="hidden md:flex mt-2 flex-wrap items-center gap-2">
         <form
           onSubmit={(e) => void handleLocationSubmit(e)}
           className="flex items-center gap-1.5 flex-1 min-w-[240px] max-w-md"
@@ -515,9 +914,9 @@ export function FilterBar({
         )}
       </div>
 
-      {/* Collapsible Date & Verkehrswert filters */}
+      {/* Desktop: Collapsible Date & Verkehrswert filters */}
       {showAdvanced && (
-        <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-end gap-3">
+        <div className="hidden md:flex mt-2.5 pt-2.5 border-t border-slate-100 flex-wrap items-end gap-3">
           <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
             <div>
@@ -604,8 +1003,57 @@ export function FilterBar({
         </div>
       )}
 
-      {/* Row 2: Category chips */}
+      {/* Always-visible Quick-Filter Strip: single sticky "Neu heute" Pill + Category chips */}
       <div className="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        {(newTodayCount > 0 || filters.newToday) && (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({ ...filters, newToday: !filters.newToday })
+              }
+              aria-pressed={filters.newToday}
+              title={
+                filters.newToday
+                  ? 'Filter für heutige neue Auktionen aufheben'
+                  : 'Nur heute neu eingelesene Auktionen anzeigen (mit anderen Filtern kombinierbar)'
+              }
+              className={`shrink-0 inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full text-xs font-semibold border transition whitespace-nowrap ${
+                filters.newToday
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm hover:bg-emerald-700'
+                  : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
+              }`}
+            >
+              {!filters.newToday && (
+                <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                </span>
+              )}
+              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              {filters.newToday ? (
+                <>
+                  <span className="tabular-nums">
+                    Heute neu ({activeTotal})
+                  </span>
+                  <X className="w-3.5 h-3.5 shrink-0 ml-0.5" aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  <span>Neu heute</span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold leading-none tabular-nums">
+                    {newTodayCount}
+                  </span>
+                </>
+              )}
+            </button>
+            <span
+              className="w-px h-4 bg-slate-200 shrink-0 mx-0.5"
+              aria-hidden="true"
+            />
+          </>
+        )}
+
         {categories.map(({ key, label, count, meta }) => {
           const active = filters.kategorien.includes(key);
           return (
@@ -614,7 +1062,7 @@ export function FilterBar({
               type="button"
               onClick={() => toggleCategory(key)}
               aria-pressed={active}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition ${
+              className={`shrink-0 inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-full text-xs font-medium border transition ${
                 active
                   ? `${meta.chipActiveClass} shadow-sm`
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
